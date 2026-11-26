@@ -46,7 +46,7 @@ Use Xemu master (tested with `20260129235930-master`) and a MEGA65 ROM image tha
 
 ### Real hardware
 
-Tested in Xemu; see the VERIFY list in [docs/V1-RELEASE-NOTES.md](docs/V1-RELEASE-NOTES.md) for what still needs checking on a real MEGA65. Target: ROM 920413 (stable) or newer; the tests also ran on beta ROM 920422 (`V999422`).
+Tested in Xemu; see the VERIFY list in [docs/V1-RELEASE-NOTES.md](docs/V1-RELEASE-NOTES.md) for what still needs checking on a real MEGA65. Target: ROM 920413 (stable) or newer; the tests ran on Steven's ROM `V999422` (HW IEC test ROM, 2026-07-06).
 
 ### Moving files with mega65-tools
 

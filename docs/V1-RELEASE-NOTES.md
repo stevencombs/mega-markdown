@@ -61,7 +61,7 @@ All three suites were run against the final 54,086-byte PRG in Xemu with the MEG
 
 ## VERIFY on real hardware
 
-1. **DLOAD into `$D000-$F6FF`** on a real MEGA65 with ROM 920413. Checked in Xemu with ROM 920422. Confirm that a 54 KB PRG loads under I/O on a real KERNAL.
+1. **DLOAD into `$D000-$F6FF`** on a real MEGA65 with ROM 920413. Checked in Xemu with Steven's ROM `V999422` (HW IEC test ROM, 2026-07-06). Confirm that a 54 KB PRG loads under I/O on a real KERNAL.
 2. **Freezer slot:** freeze and resume with the editor running (the store copy in bank 1 and the overlays are in chip RAM, so they should come back; the Attic RAM recovery copy does not, by design).
 3. **Bank 1 `$12000-$17FFF`** (BASIC arrays/strings) used while we run: after quitting to BASIC, use `NEW`/`CLR` before running another BASIC program.
 4. **RTC** date and clock on R3/R4/R5/R6 boards (I2C RTC mirrored at `$FFD7110`). The hours mask `& $3F` assumes 24-hour mode.
