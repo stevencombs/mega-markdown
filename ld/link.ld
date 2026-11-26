@@ -6,8 +6,9 @@ __basic_zp_start = 0x0002;
 __basic_zp_end = 0x0090;
 
 MEMORY {
-    /* Program + data in $2001-$97FF; soft stack $9800-$9FFF (grows down). */
-    ram (rw) : ORIGIN = 0x2001, LENGTH = 0x77ff
+    /* Program + data in $2001-$9BFF; soft stack $9C00-$9FFF (1 KB, grows
+     * down). llvm-mos keeps most locals in static frames, not on this stack. */
+    ram (rw) : ORIGIN = 0x2001, LENGTH = 0x7bff
 }
 
 INCLUDE commodore.ld
