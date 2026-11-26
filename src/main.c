@@ -110,16 +110,50 @@ static uint8_t char_at(uint32_t p)
     return cache[(uint8_t)ph];
 }
 
-/* Move the gap so that the cursor is at logical position p. */
+/* Count the newlines in n bytes of the physical buffer starting at ph.
+ * Uses the read cache as scratch space (and invalidates it). */
+static uint16_t nl_count; /* result of count_nl_phys (a global: see below) */
+static uint16_t count_nl_phys(uint32_t ph, uint32_t n)
+{
+    uint16_t k;
+    uint8_t i, c8;
+    /* Counted per 256-byte block in an 8-bit counter, then added to a
+     * global. (llvm-mos 23.4 miscompiled a 16-bit local counter here: the
+     * loop incremented a scratch register and returned 0.) */
+    nl_count = 0;
+    cache_base = END_POS;
+    while (n) {
+        k = n > 256 ? 256 : (uint16_t)n;
+        lcopy(BUF_BASE + ph, (uint32_t)cache, k);
+        c8 = 0;
+        i = 0;
+        do {
+            if (cache[i] == '\n') c8++;
+            i++;
+        } while (i != (uint8_t)k);
+        nl_count += c8;
+        ph += k;
+        n -= k;
+    }
+    cache_base = END_POS;
+    return nl_count;
+}
+
+/* Move the gap so that the cursor is at logical position p (clamped to the
+ * text). The line counter is kept here, at the lowest level: every byte
+ * that crosses the gap is checked for a newline, so cur_line always equals
+ * 1 + the number of newlines before the cursor and can never underflow. */
 static void gap_to(uint32_t p)
 {
-    uint32_t n, chunk, gl;
+    uint32_t n, chunk, gl, L = text_len();
+    if (p > L) p = L;
     cache_base = END_POS;
     while (p < gs) {
         n = gs - p;
         gl = ge - gs;
         chunk = n < gl ? n : gl;
         if (chunk > 0x8000UL) chunk = 0x8000UL;
+        cur_line -= count_nl_phys(gs - chunk, chunk);
         lcopy(BUF_BASE + gs - chunk, BUF_BASE + ge - chunk, (size_t)chunk);
         gs -= chunk;
         ge -= chunk;
@@ -129,23 +163,17 @@ static void gap_to(uint32_t p)
         gl = ge - gs;
         chunk = n < gl ? n : gl;
         if (chunk > 0x8000UL) chunk = 0x8000UL;
+        cur_line += count_nl_phys(ge, chunk);
         lcopy(BUF_BASE + ge, BUF_BASE + gs, (size_t)chunk);
         gs += chunk;
         ge += chunk;
     }
+    if (cur_line == 0) cur_line = 1; /* belt and braces: never show L0/L65535 */
 }
 
-/* Move the cursor and keep the line counter right. */
+/* Move the cursor (the line counter is kept by gap_to). */
 static void move_to(uint32_t p)
 {
-    uint32_t i;
-    if (p < gs) {
-        for (i = p; i < gs; i++)
-            if (char_at(i) == '\n') cur_line--;
-    } else {
-        for (i = gs; i < p; i++)
-            if (char_at(i) == '\n') cur_line++;
-    }
     gap_to(p);
 }
 
@@ -166,7 +194,7 @@ static uint8_t insert_char(uint8_t c)
 static void backspace(void)
 {
     if (gs == 0) return;
-    if (char_at(gs - 1) == '\n') cur_line--;
+    if (char_at(gs - 1) == '\n' && cur_line > 1) cur_line--;
     gs--;
     cache_base = END_POS;
     dirty = 1;
@@ -292,7 +320,21 @@ static void set_mode(uint8_t c)
     wait_frame();
     wait_frame();
     POKE(0xD05D, PEEK(0xD05D) & 0x7F); /* hot registers off, so our pointers stick */
-    POKE(0xD04C, c == 80 ? 0x50 : 0x4E); /* text X position, as mega65-libc conio does */
+    /* Text X position (TEXTXPOS, $D04C + low nibble of $D04D). 80 columns:
+     * $50, as mega65-libc conio does (it compensates the VIC-III H640
+     * offset). 40 columns: conio uses $4E, which starts the text 2 pixels
+     * left of the side border edge, so the first column lost its left
+     * pixels. Start it exactly at the side border edge instead: the
+     * single side border width (SDBDRWD, $D05C + bits 0-5 of $D05D) that
+     * the VIC-IV just set for this mode (Xemu vic4.c computes the 40-column
+     * character start the same way). */
+    if (c == 80) {
+        POKE(0xD04C, 0x50);
+        POKE(0xD04D, PEEK(0xD04D) & 0xF0);
+    } else {
+        POKE(0xD04C, PEEK(0xD05C));
+        POKE(0xD04D, (PEEK(0xD04D) & 0xF0) | (PEEK(0xD05D) & 0x0F));
+    }
     POKE(0xD058, c);  /* LINESTEP */
     POKE(0xD059, 0);
     POKE(0xD05E, c);  /* CHRCOUNT */
