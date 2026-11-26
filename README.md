@@ -14,7 +14,7 @@ Proof of concept (v0.1). Not ready for everyday use yet. See [docs/POC-NOTES.md]
 
 ## 40/80 columns
 
-Like the C128 core for the MEGA65, the CAPS LOCK key sets the display width: key down is 80 columns, key up is 40 columns. In Xemu, which does not pass CAPS LOCK through, press F7 to switch. See `docs/POC-NOTES.md` for the source.
+Like the C128 core for the MEGA65, the CAPS LOCK key sets the display width: key down is 80 columns, key up is 40 columns. In Xemu, which does not pass CAPS LOCK through, press F7 or CTRL+W (or MEGA+4) to switch. See `docs/POC-NOTES.md` for the source.
 
 ## Screenshots
 
