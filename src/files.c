@@ -1,0 +1,156 @@
+/*
+ * MEGA#Markdown v1.02 - the file browser (overlay 2, with format.c).
+ * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
+ */
+#include "mm.h"
+
+static uint8_t ask(const char *q)
+{
+    uint8_t k;
+    status_line(q);
+    flush_keys();
+    k = wait_key();
+    if (k >= 'A' && k <= 'Z') k += 32;
+    return k;
+}
+
+/* ---- File browser ---------------------------------------------------------- */
+static uint8_t is_md(const char *n)
+{
+    uint8_t l = (uint8_t)strlen(n);
+    return l > 3 && n[l - 3] == '.' && (n[l - 2] | 32) == 'm' && (n[l - 1] | 32) == 'd';
+}
+
+static uint8_t sd_list(void)
+{
+    uint8_t fd, n = 0, l, a;
+    char rec[32];
+    fd = sd_opendir();
+    if (fd == 0xFF) return 0xFF;
+    while (n < 128 && sd_readdir(fd)) {
+        l = PEEK(HYPPO_PAGE + 64);
+        a = PEEK(HYPPO_PAGE + 85);
+        if (l == 0 || l > 16 || (a & 0x1A) || PEEK(HYPPO_PAGE) == '.') continue;
+        memcpy(rec, (const void *)HYPPO_PAGE, l);
+        rec[l] = 0;
+        lcopy((uint32_t)rec, FLIST + (uint16_t)n * 32, 32);
+        n++;
+    }
+    sd_closedir(fd);
+    return n;
+}
+
+static uint8_t name_entry(char *buf)
+{
+    uint8_t n = (uint8_t)strlen(buf), k;
+    char line[40], *p;
+    for (;;) {
+        p = put_str(line, " NAME: ");
+        p = put_str(p, buf);
+        put_str(p, "_")[0] = 0;
+        status_line(line);
+        k = wait_key();
+        if (k == 0x0D) return n > 0;
+        if (k == 0x1B || k == 0x03) return 0;
+        if (k == 0x14 && n) buf[--n] = 0;
+        else if (k > 32 && k < 127 && k != '"' && k != ',' && k != ':' && n < 16) {
+            buf[n++] = (char)k;
+            buf[n] = 0;
+        }
+    }
+}
+
+/* ".md only" filter (M key), kept for the session (v1.01). */
+static uint8_t md_only = 0;
+
+/* The file selector is a framed window over the editor, like Preferences
+ * (v1.02). 80 columns: 56 wide; 40 columns: 38 wide. Rows: frame + title,
+ * the device / filter header, FW_L file rows, a blank row, the key hint,
+ * frame. The editor is redrawn when the window closes. */
+#define FW_L 13
+#define FW_H (FW_L + 5)
+#define FW_Y (TEXT_TOP + (TEXT_ROWS - FW_H) / 2)
+
+static uint8_t fw_x, fw_w;
+
+static void fw_row(uint8_t y, const char *s, uint8_t col)
+{
+    memset(SCREEN + (uint16_t)y * cols + fw_x + 1, ' ', fw_w - 2);
+    draw_text_at((uint8_t)(fw_x + 2), y, s, 0);
+    lfill(COLRAM + (uint32_t)y * cols + fw_x + 1, col, fw_w - 2);
+}
+
+static uint8_t fw_close(uint8_t r)
+{
+    editor_refresh();
+    return r;
+}
+
+/* Returns 1 with cur_name/cur_dev set, or 0 if cancelled. */
+uint8_t files_ov(uint8_t save_as)
+{
+    uint8_t k, dev, n, all, sel = 0, first = 0, y, i, x;
+    uint8_t vis[128];       /* list index of each shown entry */
+    char rec[32], newname[17], head[40], *p;
+    k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
+    if (k == 'f') dev = 8;
+    else if (k == 's') dev = 1;
+    else return 0;
+    status_line(" READING DIRECTORY...");
+    all = dev == 8 ? floppy_dir() : sd_list();
+    if (all == 0xFF) {
+        if (!msg[0]) set_msg(dev == 8 ? "DISK: NO DRIVE 8" : "SD: NO DIRECTORY");
+        return 0;
+    }
+    if (save_as && dev == 8) strcpy(newname, cur_name);
+    fw_w = cols == 80 ? 56 : 38;
+    fw_x = (uint8_t)((cols - fw_w) / 2);
+    status_line(save_as ? " SAVE AS" : " OPEN FILE");
+    for (;;) {
+        for (n = 0, i = 0; i < all; i++) {
+            lcopy(FLIST + (uint16_t)i * 32, (uint32_t)rec, 32);
+            if (!md_only || is_md(rec)) vis[n++] = i;
+        }
+        if (n && sel >= n) sel = (uint8_t)(n - 1);
+        if (sel < first) first = sel;
+        if (n && sel >= first + FW_L) first = (uint8_t)(sel - (FW_L - 1));
+        draw_frame(fw_x, FW_Y, fw_w, FW_H);
+        draw_text_at((uint8_t)(fw_x + 2), FW_Y, save_as ? " SAVE AS " : " OPEN FILE ", 0);
+        lfill(COLRAM + (uint32_t)FW_Y * cols + fw_x + 2, COL_HEAD, save_as ? 9 : 11);
+        p = put_str(head, dev == 8 ? "FLOPPY (UNIT 8)" : "SD CARD");
+        p = put_str(p, dev == 8 ? (cols == 80 ? "      " : " ") : (cols == 80 ? "              " : "         "));
+        put_str(p, md_only ? "[.md only: On]" : "[.md only: Off]")[0] = 0;
+        fw_row(FW_Y + 1, head, COL_HEAD);
+        if (!n) fw_row(FW_Y + 2, md_only ? " (no .md files)" : " (no files)", COL_TEXT);
+        for (y = 0; y < FW_L && first + y < n; y++) {
+            i = (uint8_t)(first + y);
+            lcopy(FLIST + (uint16_t)vis[i] * 32, (uint32_t)rec, 32);
+            fw_row((uint8_t)(FW_Y + 2 + y), rec, is_md(rec) ? COL_HEAD : COL_TEXT);
+            if (i == sel)
+                for (x = 1; x < fw_w - 1; x++) SCREEN[(uint16_t)(FW_Y + 2 + y) * cols + fw_x + x] |= 0x80;
+        }
+        if (save_as && dev == 8)
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN  RETURN save  N new name  M .md only  ESC"
+                                               : "RETURN save N new M .md only ESC", COL_HEAD);
+        else
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN choose  RETURN open  M .md only  ESC cancel"
+                                               : "UP/DN RETURN open M .md only ESC", COL_HEAD);
+        k = wait_key();
+        if (k == 0x91 && sel) sel--;
+        else if (k == 0x11 && sel + 1 < n) sel++;
+        else if (k == 0x1B || k == 0x03) return fw_close(0);
+        else if (k == 'm' || k == 'M') { md_only ^= 1; sel = 0; first = 0; }
+        else if ((k == 'n' || k == 'N') && save_as && dev == 8) {
+            if (!name_entry(newname)) continue;
+            strcpy(cur_name, newname);
+            cur_dev = 8;
+            return fw_close(1);
+        } else if (k == 0x0D && n) {
+            lcopy(FLIST + (uint16_t)vis[sel] * 32, (uint32_t)rec, 32);
+            rec[16] = 0;
+            strcpy(cur_name, rec);
+            cur_dev = dev;
+            return fw_close(1);
+        }
+    }
+}
