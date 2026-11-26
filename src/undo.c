@@ -167,6 +167,17 @@ void edit_delete(uint32_t pos, uint32_t len)
     coalesce = 0;
 }
 
+/* Typing over a selection: the character joins the step that deleted the
+ * selection, and the characters typed after it coalesce into that step. */
+uint8_t edit_insert_char_join(uint8_t c)
+{
+    static uint8_t ch;
+    ch = c;
+    if (!edit_insert(gs, (uint32_t)&ch, 1)) return 0;
+    coalesce = (c != ' ' && c != '\n');
+    return 1;
+}
+
 /* Typing: consecutive characters join one step until a space (which is
  * kept with its word) or any other key. */
 uint8_t edit_insert_char(uint8_t c)
