@@ -1,0 +1,205 @@
+# MEGA#Markdown v1.0: User's Manual
+
+```
+    **** MEGA#MARKDOWN V1.0 ****
+ PUBLISHED BY RETROCOMBS MEDIA, LLC
+  64K WORDS OF IDEAS FREE. READY.
+```
+
+Welcome, writer! You now own a word processor for the MEGA65 that writes Markdown, the plain-text format the whole web reads. Your text stays as simple characters (`#` for a heading, `*` for a list), so it opens anywhere: on a Mac, on GitHub, or in a blog. This manual shows you every key, menu and setting. Grab a coffee and settle in front of that keyboard.
+
+Published by retroCombs Media, LLC. Copyright (C) 2027 retroCombs Media, LLC. MIT License.
+
+---
+
+## Chapter 1: Getting started
+
+### 1.1 What you need
+
+- A MEGA65 (ROM 920413 or newer), or Xemu on your computer with a MEGA65 ROM.
+- `mega-markdown.d81` on the SD card (or `mega-markdown.prg` alone).
+- For SD saves: a file such as `NOTES.MD` already on the SD card (see Chapter 6).
+
+### 1.2 Loading
+
+```
+DLOAD "MEGA-MARKDOWN"
+RUN
+```
+
+The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yellow, green, light blue and purple frame the title on both sides. Press any key (or wait a few seconds) and you're in the editor.
+
+### 1.3 The screen
+
+```
+ File Edit Format View Prefs Help     ######  MEGA#Markdown     <- menu bar
+ # My first note                                                <- your text
+ * shopping                                                       (rows 1-23)
+ * more shopping_
+ MEGA#Markdown 1.0  NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+```
+
+The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
+
+### 1.4 40 or 80 columns
+
+Like the C128 core, **CAPS LOCK** picks the width: key down is 80 columns, key up is 40. You can also press CTRL+W, MEGA+4 or F7 at any time. Xemu doesn't pass CAPS LOCK through, so use CTRL+W there.
+
+---
+
+## Chapter 2: Typing and editing
+
+- Type away. Lines wrap at whole words; only a word wider than the screen is split.
+- **RETURN** starts a new line. **DEL** deletes to the left, **INST** deletes to the right, and **TAB** inserts 4 spaces.
+- **Cursor keys** move, **HOME** goes to the start of the line, and **CLR** (SHIFT+HOME) jumps to the top.
+- **Lists continue by themselves.** Start a line with `* `, `- `, `+ ` or `1. ` and press RETURN: the next marker appears (`2. ` follows `1. `). Press RETURN on an empty marker to end the list.
+
+### 2.1 Selecting, copying and pasting
+
+1. Put the cursor at one end and press **CTRL+K** (mark).
+2. Move to the other end. The selection shows in reverse.
+3. **CTRL+C** copies, **CTRL+X** cuts, and **CTRL+V** pastes at the cursor.
+
+With no mark, copy and cut take the whole line. ESC clears a mark.
+
+### 2.2 Undo and redo
+
+**CTRL+Z** undoes and **CTRL+Y** redoes, up to 20 steps. Typing a word counts as one step.
+
+### 2.3 Find, replace, go to
+
+- **CTRL+F** finds text (any case). **CTRL+N** finds the next one.
+- **CTRL+E** replaces: for each match, press Y (replace), N (skip), A (replace all) or ESC (stop).
+- **CTRL+G** goes to a line number (`$` goes to the end).
+- **CTRL+O** shows the **heading outline**. Pick a heading with UP/DOWN and press RETURN to jump there.
+
+---
+
+## Chapter 3: Menus and the mouse
+
+Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGHT switch menus, UP/DOWN move the yellow highlight bar, RETURN runs an item, and ESC closes. Items with a shortcut show it on the right; the little MEGA logo means "hold the MEGA key".
+
+| Menu | Items |
+|---|---|
+| **File** | New, Open..., Save, Save as..., Save to floppy, Load from floppy, Save to SD card, Load from SD card, Quit |
+| **Edit** | Undo, Redo, Mark selection, Cut, Copy, Paste, Find, Find next, Replace, Go to line |
+| **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image |
+| **View** | Preview, 80/40 columns, Heading outline |
+| **Prefs** | Preferences..., Next theme |
+| **Help** | Keys, About |
+
+**Format** is handy: with a selection it wraps the text (`**bold**`) or adds a marker to each selected line. With no selection it inserts a template with the placeholder already selected, so just type over it. MEGA+B and MEGA+I are the bold and italic shortcuts.
+
+With the mouse, click a menu title, then an item. Click in the text to move the cursor there.
+
+---
+
+## Chapter 4: Preview
+
+**CTRL+U** shows your document the way it will look: headings in rainbow colours (no `#`) with rules under them, **bold**, *italic*, `code`, links (underlined, with the URL hidden), bullets and nested lists, quotes with purple bars, fenced code blocks, `[IMG: ...]` placeholders and horizontal rules.
+
+UP/DOWN scroll a row, LEFT/RIGHT scroll a page, HOME goes to the top, CLR goes to the end, CTRL+W switches 40/80, and ESC goes back to editing. Preview has its own theme (see Chapter 5).
+
+---
+
+## Chapter 5: Preferences
+
+Choose **Prefs > Preferences...**. UP/DOWN pick a setting, LEFT/RIGHT (or RETURN or SPACE) change it, and ESC goes back to your text.
+
+| Setting | Choices | Default |
+|---|---|---|
+| Editor theme | Classic MEGA65 Blue, Dark Charcoal, Retro Amber, Retro Green | Classic MEGA65 Blue |
+| Preview theme | the same four | Classic MEGA65 Blue |
+| Line endings | LF, CRLF | LF |
+| Autosave | On, Off | On |
+| Autosave every | 1-30 minutes | 5 min |
+| SID sounds | On, Off (menu click, typing tick, save chime) | Off |
+| Loading screen | On, Off | On |
+| Status: date / clock / counts / line/col / file name / autosave | On, Off each | all On |
+| Save preferences (MM.CFG, floppy) | press RETURN | - |
+
+**Themes.** Classic MEGA65 Blue is the MEGA65 start screen: blue background, white text and the rainbow stripes. Dark Charcoal is easy on the eyes late at night. Retro Amber and Retro Green bring back the glow of a 1980s monochrome monitor. **Prefs > Next theme** cycles through them without opening the dialog.
+
+**Line endings.** LF is the Mac, Linux and web standard. Pick CRLF if your text goes to Windows tools. MEGA#Markdown always removes CR characters when it loads a file, so both kinds open cleanly.
+
+**Saving your settings.** Choose *Save preferences* to write `MM.CFG` to the floppy in drive 8. MEGA#Markdown reads it every time it starts. With no `MM.CFG`, it uses the defaults.
+
+---
+
+## Chapter 6: Files: floppy and SD card
+
+### 6.1 Open, Save, Save as, New
+
+- **File > Open...**: press F for the floppy or S for the SD card. A list of files appears with `.md` files highlighted. Choose one with UP/DOWN and RETURN.
+- **File > Save**: saves to the file and drive you last used.
+- **File > Save as...**: pick a drive, then a file to overwrite. On the floppy, press **N** to type a new name.
+- **File > New**: starts an empty `UNTITLED.MD`.
+- Shortcuts that skip the browser: CTRL+D / CTRL+L (floppy save/load) and CTRL+B / CTRL+R (SD save/load).
+
+### 6.2 Unsaved changes
+
+If your text has unsaved changes, New, Open and Quit ask first:
+
+```
+UNSAVED CHANGES: [S]AVE  [D]ISCARD  [C]ANCEL
+```
+
+S saves, then goes on. D throws away the changes. C (or ESC) takes you back to your text.
+
+### 6.3 The SD card rule
+
+The MEGA65 SD card DOS can overwrite a file but can't create one or make it longer yet. So, before you save to the SD card, put a big enough file there, for example a 64 KB `NOTES.MD` made on a Mac:
+
+```
+printf '%65536s' '' > NOTES.MD
+```
+
+MEGA#Markdown fills the unused end with spaces and trims them again on load. The floppy (or a D81 image) has no such rule.
+
+---
+
+## Chapter 7: Autosave and crash recovery
+
+When autosave is on and your text has unsaved changes, MEGA#Markdown copies it to Attic RAM at the interval you chose. The status bar shows `AS 09:20` with the time of the last copy. If the computer locks up and you have to reset, load MEGA#Markdown again. It asks:
+
+```
+RECOVER 1234 BYTES FROM LAST TIME? Y/N
+```
+
+Press Y and your text is back (still marked unsaved, so save it soon). Saving, loading, New and Quit tell the recovery copy it isn't needed any more.
+
+Note: Attic RAM survives a reset but not switching the power off. The Freezer doesn't save it either.
+
+---
+
+## Chapter 8: Freezer slots
+
+MEGA#Markdown is one `.prg`, so it fits in a Freezer slot:
+
+1. Load and RUN it.
+2. Hold RESTORE to open the Freezer, pick a slot and save the state.
+3. Next time, resume that slot from the Freezer and start writing straight away.
+
+---
+
+## Chapter 9: Quitting
+
+ESC, CTRL+Q or RUN/STOP quits to BASIC 65. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
+
+---
+
+## Chapter 10: Troubleshooting
+
+| You see | What to do |
+|---|---|
+| `DISK: NO DRIVE 8 (MOUNT A D81)` | Mount a D81 as drive 8 (Xemu: `-8 file.d81`, or the Freezer's disk menu on a MEGA65). |
+| `SD: FILE MISSING` | Put the file on the SD card first (Chapter 6.3). |
+| `SD: FILE IS 0 BYTES, MAKE IT 64KB` or `SD: FILE ... B, TEXT ... B` | The SD file is too small. Make it bigger (64 KB works for most notes). |
+| `SD WRITE ERR $xx` | The SD DOS refused the write. Note the code and check the card. |
+| Function keys do nothing on a Mac | macOS uses F1-F12 for brightness and media. Hold fn, or use the CTRL shortcuts. |
+| CAPS LOCK doesn't switch 40/80 in Xemu | Use CTRL+W. |
+| Status bar shows an odd date | Set the MEGA65 clock in the Configure utility. |
+
+Happy writing! From all of us at retroCombs Media, LLC.
+
+If you enjoy MEGA#Markdown: 🙏 Tip me on PayPal: https://paypal.me/stevencombs
