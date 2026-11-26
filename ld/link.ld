@@ -18,11 +18,20 @@ MEMORY {
      * down). llvm-mos keeps most locals in static frames, not on this stack. */
     ram (rw) : ORIGIN = 0x2001, LENGTH = 0x7dff
     stk (rw) : ORIGIN = 0x9e00, LENGTH = 0x0200
-    hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x3000
+    hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x1800
+    /* Overlay window $B800-$CFFF (6 KB): overlays run here (ovl.c). */
+    ovw (rx) : ORIGIN = 0xb800, LENGTH = 0x1800
+    /* Load-time store $B800-$F6FF: overlay images and the font. BASIC 65
+     * DLOAD puts a PRG anywhere in BASIC program text ($2001-$F6FF, User's
+     * Guide memory map) into bank-0 RAM, also under I/O and the KERNAL.
+     * main() copies the store to bank 1 ($12000+, BASIC arrays/strings,
+     * unused while we run) before anything runs in the window. */
+    store (r) : ORIGIN = 0xb800, LENGTH = 0x3f00
     /* Variables: $1600-$1FFF, which the MEGA65 User's Guide (memory
      * chapter) lists as free for programs ($1600-$1EFF always; $1F00-$1FFF
      * when the BASIC bitmap graphics system is not used). */
-    vars (rw) : ORIGIN = 0x1600, LENGTH = 0x0a00
+    vars (rw) : ORIGIN = 0x1600, LENGTH = 0x0800
+    /* $1E00-$1EFF: Hyppo transfer page (file names, dirents; mm.h HYPPO_PAGE) */
 }
 
 /* commodore.ld from the llvm-mos SDK, with the writeable sections in the
@@ -37,9 +46,27 @@ REGION_ALIAS("c_writeable", vars)
 
 SECTIONS {
     .basic_header : { *(.basic_header) }
+    /* Overlays: preview.o and ui.o are built without LTO so all of their
+     * code and constants (string literals too) land in their overlay. */
+    .ovp 0xb800 : AT(0xb800) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovu 0xb800 : AT(LOADADDR(.ovp) + SIZEOF(.ovp)) { *ui.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovx 0xb800 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .fontd (LOADADDR(.ovx) + SIZEOF(.ovx)) : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *(.store.font) } >store
     INCLUDE c.ld
     .hitext : { *(.hitext .hitext.*) *(.hirodata .hirodata.*) } >hi
 }
+__ovp_lma = LOADADDR(.ovp);
+__ovp_size = SIZEOF(.ovp);
+__ovu_lma = LOADADDR(.ovu);
+__ovu_size = SIZEOF(.ovu);
+__ovx_lma = LOADADDR(.ovx);
+__ovx_size = SIZEOF(.ovx);
+__store_end = LOADADDR(.fontd) + SIZEOF(.fontd);
+ASSERT(SIZEOF(.ovp) <= 0x1800, "preview overlay larger than the window")
+ASSERT(SIZEOF(.ovu) <= 0x1800, "ui overlay larger than the window")
+ASSERT(SIZEOF(.ovx) <= 0x1800, "ovx overlay larger than the window")
+ASSERT(SIZEOF(.hitext) <= 0x1800, "hi code past $B7FF")
+ASSERT(__store_end <= 0xf700, "store past $F6FF")
 
 INPUT(unmap-basic.o)
 
@@ -50,5 +77,5 @@ OUTPUT_FORMAT {
     SHORT(0x2001)
     FULL(ram)
     FULL(stk)
-    TRIM(hi)
+    FULL(hi)
 }

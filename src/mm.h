@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.0-s2"
+#define MM_VERSION "1.0"
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -68,8 +68,13 @@
 #define CMD_IMAGE  0xEB
 #define CMD_PREFS  0xEC
 #define CMD_ABOUT  0xED
+#define CMD_NEW    0xEE
+#define CMD_OPEN   0xEF
 #define CMD_FIRST  0xE0
-#define CMD_LAST   0xED
+#define CMD_LAST   0xEF
+#define CMD_SAVE   0xDC
+#define CMD_SAVEAS 0xDD
+#define CMD_THEME  0xDE
 
 /* Custom glyphs in the font's control-code slots (tools/mkfont.py). */
 #define G_MEGA   0x01
@@ -87,14 +92,65 @@
 #define FILE_NAME "NOTES.MD"
 #define TAB_WIDTH 4
 
-/* Classic MEGA65 blue theme (C64/MEGA65 palette indexes) */
-#define COL_BG 6
-#define COL_TEXT 1
-#define COL_STATUS 15
+/* Theme colours (C64/MEGA65 palette indexes), set by apply_theme().
+ * Theme 0 = Classic MEGA65 Blue (the default). */
+extern uint8_t th_bg, th_text, th_status, th_head, th_menu;
+#define COL_BG th_bg
+#define COL_TEXT th_text
+#define COL_STATUS th_status
 #define COL_SEL 7      /* selection: yellow, reversed */
-#define COL_HEAD 13    /* outline / prompt accent: light green */
-#define COL_MENU 14    /* menu bar (reversed): light blue */
+#define COL_HEAD th_head  /* outline / prompt accent */
+#define COL_MENU th_menu  /* menu bar (reversed) */
 #define COL_BAR  7     /* sprite highlight bar: yellow */
+#define NTHEMES 4
+void apply_theme(uint8_t t);
+
+/* ---- Overlays (ld/link.ld, editor.c ovl_load) --------------------------
+ * The PRG carries a store at $B800-$F6FF; main() copies it to bank 1
+ * $12000+ and overlays are DMA-copied into the window $B800-$CFFF. */
+#define STORE_VMA  0xB800U
+#define STORE_BANK 0x12000UL
+#define STORE_PHYS(sym) (STORE_BANK + ((uint16_t)(sym) - STORE_VMA))
+#define OV_PREVIEW 0
+#define OV_UI      1
+#define OV_X       2   /* file browser + Format */
+void ovl_load(uint8_t id);
+#define HYPPO_PAGE 0x1E00U    /* page for Hyppo setname / readdir (bottom 32 KB) */
+#define FLIST      0x17000UL   /* file browser list: 128 x 32 bytes, bank 1 */
+#define RECOVER_HDR 0x8000000UL /* Attic RAM: crash-recovery header */
+#define RECOVER_TXT 0x8000100UL /* Attic RAM: crash-recovery text copy */
+
+/* ---- Preferences (MM.CFG) ----------------------------------------------- */
+typedef struct {
+    uint8_t magic;     /* PREFS_MAGIC */
+    uint8_t theme, ptheme, crlf, autosave, as_min, sound, splash;
+    uint8_t st_date, st_clock, st_counts, st_pos, st_file, st_as;
+} prefs_t;
+#define PREFS_MAGIC 0xA7
+extern prefs_t prefs;
+extern char cur_name[17];       /* current file name */
+extern uint8_t cur_dev;         /* 0 = none yet, 8 = floppy, 1 = SD */
+extern uint8_t as_flag;         /* 1 = autosaved since last edit */
+void sound(uint8_t kind);       /* 0 click, 1 tick, 2 chime */
+uint8_t rtc_bcd(uint8_t reg);   /* reg 0 sec .. 5 year (BCD) */
+void autosave_tick(void);
+void recover_mark_clean(void);
+uint8_t floppy_dir(void);       /* io.c: names into FLIST, returns count */
+void prefs_save(void);          /* io.c: MM.CFG on floppy */
+void prefs_load(void);
+uint8_t ask_unsaved(void);      /* ui: 1 = go ahead, 0 = cancel */
+void draw_status(void);
+uint8_t sd_opendir(void);
+uint8_t sd_readdir(uint8_t fd);
+void sd_closedir(uint8_t fd);
+/* overlay entry points */
+void preview_ov(void);
+void help_ov(uint8_t about);
+void splash_ov(uint8_t wait);
+void prefs_ov(void);
+uint8_t files_ov(uint8_t save_as);
+uint8_t unsaved_ov(void);
+uint8_t recover_ov(void);
 /* MEGA65 start-screen stripe colours */
 #define C_RED 2
 #define C_ORANGE 8
@@ -190,6 +246,7 @@ void menu_bar_draw(void);
 
 /* ---- format.c / preview.c ------------------------------------------------- */
 void format_cmd(uint8_t c);
+void format_ov(uint8_t c);
 void preview(void);
 
 /* ---- editor.c ------------------------------------------------------------ */
