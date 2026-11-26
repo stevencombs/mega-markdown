@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - Preview: the document rendered with colours, in 40
+ * MEGA#Markdown v1.02 - Preview: the document rendered with colours, in 40
  * or 80 columns. Headings, bold, italic, inline code, fenced code blocks,
  * nested lists, block quotes, links, images (as [IMG: alt]) and rules.
  * Tables are not rendered (out of scope for v1.0).
@@ -366,9 +366,9 @@ __attribute__((noinline)) uint8_t preview_ov(uint8_t resume)
             flush_keys();
             return 1;
         }
-        if (key_mod & 0x04) {   /* CTRL+cursor: top / last page / page down */
-            if (k == 0x91) k = (key_mod & 0x03) ? 0x13 : 0x93;
-            else if (k == 0x9D && !(key_mod & 0x03)) k = 0x1D;
+        if (key_mod & 0x08) {   /* MEGA+cursor: top / last page, page up / down */
+            if (k == 0xEE) k = (key_mod & 0x03) ? 0x13 : 0x93;
+            else if (k == 0xED) k = (key_mod & 0x03) ? 0x9D : 0x1D;
         }
         switch (k) {
         case 0x11: scroll_down(); break;

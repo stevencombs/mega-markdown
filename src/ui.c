@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - the UI overlay (runs in the $BC00 window, see
+ * MEGA#Markdown v1.02 - the UI overlay (runs in the $BC00 window, see
  * ld/link.ld): help and about pages, the loading screen, Preferences, the
  * file browser and the unsaved-changes / recovery prompts.
  * Built without LTO so every string here lives in the overlay.
@@ -46,8 +46,8 @@ static const char help_text[] =
     "CTRL+G / MEGA+G  go to line ($=end)" "\n"
     "CTRL+O / MEGA+O  heading outline" "\n"
     "Cursor keys move   HOME line start" "\n"
-    "CTRL+LEFT/RIGHT  word back/forward" "\n"
-    "CTRL+UP/DOWN  top/bottom of document" "\n"
+    "MEGA+LEFT/RIGHT  word back/forward" "\n"
+    "MEGA+UP/DOWN  top/bottom of document" "\n"
     "DEL backspace   INST delete right" "\n"
     "RETURN new line   TAB 4 spaces" "\n"
     "* - + or 1. lists continue on RETURN;" "\n"
@@ -192,24 +192,24 @@ uint8_t recover_ov(void)
 
 /* ---- Preferences ---------------------------------------------------------- */
 static const char *const theme_names[NTHEMES] = {"Classic MEGA65 Blue", "Dark Charcoal", "Retro Amber", "Retro Green"};
-#define NP 14
+#define NP 15
 static const char *const plabel[NP] = {
     "Editor theme", "Preview theme", "Line endings", "Autosave", "Autosave every",
     "SID sounds", "Loading screen", "Status: date", "Status: clock",
     "Status: counts", "Status: line/col", "Status: filename", "Status: autosave",
-    "Save preferences (MM.CFG, floppy)"};
+    "Line numbers", "Save preferences (MM.CFG, floppy)"};
 
 static uint8_t *pval(uint8_t i)
 {
-    static uint8_t *const v[13] = {&prefs.theme, &prefs.ptheme, &prefs.crlf, &prefs.autosave,
+    static uint8_t *const v[14] = {&prefs.theme, &prefs.ptheme, &prefs.crlf, &prefs.autosave,
         &prefs.as_min, &prefs.sound, &prefs.splash, &prefs.st_date, &prefs.st_clock,
-        &prefs.st_counts, &prefs.st_pos, &prefs.st_file, &prefs.st_as};
+        &prefs.st_counts, &prefs.st_pos, &prefs.st_file, &prefs.st_as, &prefs.lnum};
     return v[i];
 }
 
 /* Preferences is a framed window over the editor or the preview (v1.01).
  * 80 columns: 48 wide; 40 columns: 38 wide (labels max 16 characters,
- * values max 19). Rows: frame + title, 14 items, a blank row, the key
+ * values max 19). Rows: frame + title, 15 items (v1.02: Line numbers), a blank row, the key
  * hint (or a message), frame. */
 #define PW_H (NP + 4)
 #define PW_Y (TEXT_TOP + (TEXT_ROWS - PW_H) / 2)
@@ -243,7 +243,7 @@ static void prefs_draw(uint8_t sel)
     for (i = 0; i < NP; i++) {
         y = (uint8_t)(PW_Y + 1 + i);
         pw_text(lx, y, plabel[i]);
-        if (i < 13) {
+        if (i < 14) {
             v = pval(i);
             if (i < 2) p = put_str(line, theme_names[*v]);
             else if (i == 2) p = put_str(line, *v ? "CRLF" : "LF");
@@ -290,12 +290,12 @@ void prefs_ov(uint8_t over_preview)
         if (k == 0x91) sel = sel ? sel - 1 : NP - 1;
         else if (k == 0x11) sel = sel + 1 < NP ? sel + 1 : 0;
         else if (k == 0x1B || k == 0x03) return;
-        else if (k == 0x0D && sel == 13) {
+        else if (k == 0x0D && sel == 14) {
             prefs_save();
             prefs_hint(msg[0] ? msg : "SAVED (MM.CFG)  ANY KEY");
             wait_key();
             msg[0] = 0;
-        } else if ((k == 0x0D || k == 0x1D || k == 0x9D || k == ' ') && sel < 13) {
+        } else if ((k == 0x0D || k == 0x1D || k == 0x9D || k == ' ') && sel < 14) {
             v = pval(sel);
             max = sel < 2 ? NTHEMES - 1 : sel == 4 ? 30 : 1;
             if (k == 0x9D) *v = *v ? *v - 1 : max;
@@ -305,6 +305,8 @@ void prefs_ov(uint8_t over_preview)
                 apply_theme(*v);
                 if (over_preview) recolour(old);
                 else editor_refresh();
+            } else if (!over_preview && sel == 13) {
+                editor_refresh();               /* line numbers, live (v1.02) */
             } else if (!over_preview && sel > 6) {
                 draw_status();                  /* status bar items, live */
             }
