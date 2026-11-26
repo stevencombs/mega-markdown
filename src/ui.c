@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - the UI overlay (runs in the $BC00 window, see
+ * MEGA#Markdown v1.01 - the UI overlay (runs in the $BC00 window, see
  * ld/link.ld): help and about pages, the loading screen, Preferences, the
  * file browser and the unsaved-changes / recovery prompts.
  * Built without LTO so every string here lives in the overlay.
@@ -18,6 +18,7 @@ static const char help_text[] =
     "  LEFT/RIGHT menu  UP/DOWN item" "\n"
     "  RETURN choose    ESC close" "\n"
     "CTRL+U / MEGA+U  preview (ESC back)" "\n"
+    "  in preview: P = Preferences window" "\n"
     "CAPS LOCK down=80 col, up=40 col" "\n"
     "CTRL+W / MEGA+W / F7  switch 80/40" "\n"
     "CTRL+A / MEGA+A / F1  this help" "\n"
@@ -44,16 +45,15 @@ static const char help_text[] =
     "CTRL+E / MEGA+E  replace: Y/N/A/ESC" "\n"
     "CTRL+G / MEGA+G  go to line ($=end)" "\n"
     "CTRL+O / MEGA+O  heading outline" "\n"
-    "" "\n"
     "Cursor keys move   HOME line start" "\n"
-    "CLR (SHIFT+HOME)  top of document" "\n"
+    "CTRL+LEFT/RIGHT  word back/forward" "\n"
+    "CTRL+UP/DOWN  top/bottom of document" "\n"
     "DEL backspace   INST delete right" "\n"
     "RETURN new line   TAB 4 spaces" "\n"
     "* - + or 1. lists continue on RETURN;" "\n"
     "  RETURN on an empty marker ends it" "\n"
     "1351 mouse: click the menus, items," "\n"
     "  or text to move the cursor" "\n"
-    "" "\n"
     "Any key: back to the text" "\n"
     "\f";
 static const char about_text[] =
@@ -61,6 +61,7 @@ static const char about_text[] =
     "\n"
     "A Markdown editor for the MEGA65.\n"
     "(c) 2027 retroCombs Media, LLC  MIT\n"
+    "retroCombs.com\n"
     "Built with AI help. paypal.me/stevencombs\n"
     "\n"
     "Any key: back to the text\n"
@@ -132,8 +133,8 @@ void splash_ov(uint8_t wait)
 {
     uint8_t y, s0, ticks = 0, k = 0;
     clear_rows(0, 25);
-    for (y = 7; y <= 9; y++) stripes(y, 18);
-    centre(8, "MEGA#Markdown v1.0", 1);
+    for (y = 7; y <= 9; y++) stripes(y, sizeof("MEGA#Markdown v" MM_VERSION) - 1);
+    centre(8, "MEGA#Markdown v" MM_VERSION, 1);
     centre(12, "Published by retroCombs Media, LLC", th_text);
     if (cols == 80) {
         centre(14, "Copyright (C) 2027 retroCombs Media, LLC - MIT License", th_status);
@@ -195,7 +196,7 @@ static const char *const theme_names[NTHEMES] = {"Classic MEGA65 Blue", "Dark Ch
 static const char *const plabel[NP] = {
     "Editor theme", "Preview theme", "Line endings", "Autosave", "Autosave every",
     "SID sounds", "Loading screen", "Status: date", "Status: clock",
-    "Status: counts", "Status: line/col", "Status: file name", "Status: autosave",
+    "Status: counts", "Status: line/col", "Status: filename", "Status: autosave",
     "Save preferences (MM.CFG, floppy)"};
 
 static uint8_t *pval(uint8_t i)
@@ -206,16 +207,42 @@ static uint8_t *pval(uint8_t i)
     return v[i];
 }
 
+/* Preferences is a framed window over the editor or the preview (v1.01).
+ * 80 columns: 48 wide; 40 columns: 38 wide (labels max 16 characters,
+ * values max 19). Rows: frame + title, 14 items, a blank row, the key
+ * hint (or a message), frame. */
+#define PW_H (NP + 4)
+#define PW_Y (TEXT_TOP + (TEXT_ROWS - PW_H) / 2)
+static uint8_t pw_x, pw_w;
+
+static void pw_text(uint8_t x, uint8_t y, const char *s)
+{
+    uint8_t *d = SCREEN + (uint16_t)y * cols + x;
+    while (*s) *d++ = (uint8_t)*s++;
+}
+
+static void prefs_hint(const char *h)
+{
+    uint8_t y = PW_Y + PW_H - 2;
+    memset(SCREEN + (uint16_t)y * cols + pw_x + 1, ' ', pw_w - 2);
+    pw_text((uint8_t)(pw_x + 2), y, h);
+    lfill(COLRAM + (uint32_t)y * cols + pw_x + 1, COL_HEAD, pw_w - 2);
+}
+
 static void prefs_draw(uint8_t sel)
 {
-    uint8_t i, y, *v, x;
+    uint8_t i, y, *v, x, lx, vx;
     char line[24], *p;
-    clear_rows(TEXT_TOP, STATUS_ROW);
-    draw_text_at(1, TEXT_TOP, "PREFERENCES", 0);
-    row_colour(TEXT_TOP, COL_HEAD);
+    pw_w = cols == 80 ? 48 : 38;
+    pw_x = (uint8_t)((cols - pw_w) / 2);
+    lx = (uint8_t)(pw_x + (cols == 80 ? 3 : 1));
+    vx = (uint8_t)(pw_x + (cols == 80 ? 24 : 18));
+    draw_frame(pw_x, PW_Y, pw_w, PW_H);
+    pw_text((uint8_t)(pw_x + 2), PW_Y, " PREFERENCES ");
+    lfill(COLRAM + (uint32_t)PW_Y * cols + pw_x + 2, COL_HEAD, 13);
     for (i = 0; i < NP; i++) {
-        y = (uint8_t)(TEXT_TOP + 2 + i);
-        draw_text_at(2, y, plabel[i], 0);
+        y = (uint8_t)(PW_Y + 1 + i);
+        pw_text(lx, y, plabel[i]);
         if (i < 13) {
             v = pval(i);
             if (i < 2) p = put_str(line, theme_names[*v]);
@@ -223,18 +250,39 @@ static void prefs_draw(uint8_t sel)
             else if (i == 4) { p = put_u32(line, *v); p = put_str(p, " min"); }
             else p = put_str(line, *v ? "On" : "Off");
             *p = 0;
-            draw_text_at(cols == 80 ? 24 : 19, y, line, 0);
+            pw_text(vx, y, line);
         }
         if (i == sel)
-            for (x = 0; x < cols; x++) SCREEN[(uint16_t)y * cols + x] |= 0x80;
+            for (x = 1; x < pw_w - 1; x++) SCREEN[(uint16_t)y * cols + pw_x + x] |= 0x80;
     }
-    status_line(cols == 80 ? " UP/DOWN choose  LEFT/RIGHT/RETURN change  ESC done"
-                           : " UP/DOWN  LEFT/RIGHT change  ESC done");
+    prefs_hint(cols == 80 ? "UP/DOWN choose  LEFT/RIGHT change  ESC done"
+                          : "UP/DN  LEFT/RIGHT change  ESC");
 }
 
-void prefs_ov(void)
+/* Live theme change over the preview: the preview code is not loaded
+ * while this overlay runs, so swap the old theme's colours for the new
+ * ones in colour RAM (rows 1-24) and redraw the menu bar. */
+static void recolour(const uint8_t *o)
 {
-    uint8_t sel = 0, k, *v, max;
+    uint8_t row[80], y, x, c, j;
+    const uint8_t n[4] = {th_text, th_head, th_status, th_menu};
+    for (y = TEXT_TOP; y <= STATUS_ROW; y++) {
+        lcopy(COLRAM + (uint32_t)y * cols, (uint32_t)row, cols);
+        for (x = 0; x < cols; x++) {
+            c = row[x] & 0x0F;
+            for (j = 0; j < 4; j++)
+                if (c == o[j]) { row[x] = (uint8_t)((row[x] & 0xF0) | n[j]); break; }
+        }
+        lcopy((uint32_t)row, COLRAM + (uint32_t)y * cols, cols);
+    }
+    menu_bar_draw();
+}
+
+/* over_preview: 1 = the window sits on the preview, 0 = on the editor.
+ * The theme that is on screen (editor or preview theme) changes live. */
+void prefs_ov(uint8_t over_preview)
+{
+    uint8_t sel = 0, k, *v, max, old[4];
     for (;;) {
         prefs_draw(sel);
         k = wait_key();
@@ -244,7 +292,7 @@ void prefs_ov(void)
         else if (k == 0x1B || k == 0x03) return;
         else if (k == 0x0D && sel == 13) {
             prefs_save();
-            status_line(msg[0] ? msg : " SAVED");
+            prefs_hint(msg[0] ? msg : "SAVED (MM.CFG)  ANY KEY");
             wait_key();
             msg[0] = 0;
         } else if ((k == 0x0D || k == 0x1D || k == 0x9D || k == ' ') && sel < 13) {
@@ -252,11 +300,14 @@ void prefs_ov(void)
             max = sel < 2 ? NTHEMES - 1 : sel == 4 ? 30 : 1;
             if (k == 0x9D) *v = *v ? *v - 1 : max;
             else *v = *v < max ? *v + 1 : (sel == 4 ? 1 : 0);
-            if (sel == 0) {
-                apply_theme(prefs.theme);
-                set_mode(cols);
+            if (sel == over_preview) {          /* the theme on screen */
+                old[0] = th_text; old[1] = th_head; old[2] = th_status; old[3] = th_menu;
+                apply_theme(*v);
+                if (over_preview) recolour(old);
+                else editor_refresh();
+            } else if (!over_preview && sel > 6) {
+                draw_status();                  /* status bar items, live */
             }
         }
     }
 }
-

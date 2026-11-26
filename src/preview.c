@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - Preview: the document rendered with colours, in 40
+ * MEGA#Markdown v1.01 - Preview: the document rendered with colours, in 40
  * or 80 columns. Headings, bold, italic, inline code, fenced code blocks,
  * nested lists, block quotes, links, images (as [IMG: alt]) and rules.
  * Tables are not rendered (out of scope for v1.0).
@@ -297,8 +297,8 @@ static void pv_draw(void)
         if (p > L) break;
     }
     if (y < TEXT_ROWS) clear_rows((uint8_t)(y + TEXT_TOP), STATUS_ROW);
-    status_line(cols == 80 ? " PREVIEW   UP/DOWN scroll   LEFT/RIGHT page   HOME top   CLR end   ESC edit"
-                           : " PREVIEW  ESC=EDIT  UP/DN  LEFT/RIGHT");
+    status_line(cols == 80 ? " PREVIEW  UP/DOWN scroll  LEFT/RIGHT page  HOME top  CLR end  P prefs  ESC edit"
+                           : " PREVIEW ESC=EDIT P=PREFS UP/DN L/R");
 }
 
 static uint8_t scroll_down(void)
@@ -332,17 +332,20 @@ static uint8_t scroll_up(void)
     return 1;
 }
 
-__attribute__((noinline)) void preview_ov(void)
+__attribute__((noinline)) uint8_t preview_ov(uint8_t resume)
 {
     uint32_t p;
     uint8_t k, i, caps = PEEK(0xD611) & 0x40;
     L = text_len();
-    /* start at the first line on the editor screen */
-    ptop = line_start(top < L ? top : 0);
-    pskip = 0;
-    pfence = 0;
-    for (p = 0; p < ptop; p = line_end(p) + 1)
-        if (is_fence(p)) pfence ^= 1;
+    /* start at the first line on the editor screen (or where we were
+     * before the Preferences window) */
+    if (!resume) {
+        ptop = line_start(top < L ? top : 0);
+        pskip = 0;
+        pfence = 0;
+        for (p = 0; p < ptop; p = line_end(p) + 1)
+            if (is_fence(p)) pfence ^= 1;
+    }
     if (mouse_on) {
         mouse_on = 0;
         spr_pointer(0, 0, 0);
@@ -359,6 +362,14 @@ __attribute__((noinline)) void preview_ov(void)
         } while (!k);
         if (k == 0x1B || k == 0x03 || k == 0x15 || k == 0xD5) break;
         if (k == 0x11 && (PEEK(0xD611) & 0x04)) break; /* CTRL+Q */
+        if (k == 'p' || k == 'P' || k == 0x10 || k == 0xD0) { /* Preferences window */
+            flush_keys();
+            return 1;
+        }
+        if (key_mod & 0x04) {   /* CTRL+cursor: top / last page / page down */
+            if (k == 0x91) k = (key_mod & 0x03) ? 0x13 : 0x93;
+            else if (k == 0x9D && !(key_mod & 0x03)) k = 0x1D;
+        }
         switch (k) {
         case 0x11: scroll_down(); break;
         case 0x91: scroll_up(); break;
@@ -377,4 +388,5 @@ __attribute__((noinline)) void preview_ov(void)
         }
     }
     flush_keys();
+    return 0;
 }

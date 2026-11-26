@@ -210,3 +210,104 @@ sd_closedir:
 	sta $D640
 	clv
 	rts
+
+; void store_unpack(uint16_t len)   (v1.01)
+; Unpack the compressed store (tools/packstore.py: "MMZ" at $B800, then the
+; LZ stream) from bank-0 RAM at $B803 into bank 1 at $12000 (STORE_BANK),
+; len bytes. 32-bit [zp],z pointers read the RAM under I/O and the KERNAL
+; as DLOAD filled it. Stream: c < $80: c+1 literal bytes; c >= $80: copy
+; (c & $7F) + 4 bytes from a 16-bit offset back in the output.
+; rc4-7 source, rc8-11 destination, rc12-15 back reference, rc16-17 end
+; (low 16 bits of the destination; the bank byte stays 1), rc18 count.
+.global store_unpack
+.section .text.store_unpack,"ax",@progbits
+store_unpack:
+	sta __rc16
+	txa
+	clc
+	adc #$20
+	sta __rc17
+	lda #$03
+	sta __rc4
+	lda #$B8
+	sta __rc5
+	lda #0
+	sta __rc6
+	sta __rc7
+	sta __rc8
+	sta __rc11
+	sta __rc15
+	lda #$20
+	sta __rc9
+	lda #$01
+	sta __rc10
+	ldz #0
+su_loop:
+	lda __rc9
+	cmp __rc17
+	bcc su_go
+	bne su_done
+	lda __rc8
+	cmp __rc16
+	bcs su_done
+su_go:
+	jsr su_get
+	tax
+	bmi su_match
+	inx
+	stx __rc18
+su_lit:
+	jsr su_get
+	jsr su_put
+	dec __rc18
+	bne su_lit
+	bra su_loop
+su_match:
+	and #$7F
+	clc
+	adc #4
+	sta __rc18
+	jsr su_get
+	sta __rc12
+	jsr su_get
+	sta __rc13
+	sec
+	lda __rc8
+	sbc __rc12
+	sta __rc12
+	lda __rc9
+	sbc __rc13
+	sta __rc13
+	lda __rc10
+	sbc #0
+	sta __rc14
+su_copy:
+	lda [__rc12], z
+	jsr su_put
+	inc __rc12
+	bne su_c1
+	inc __rc13
+	bne su_c1
+	inc __rc14
+su_c1:
+	dec __rc18
+	bne su_copy
+	bra su_loop
+su_done:
+	rts
+su_get:
+	lda [__rc4], z
+	inc __rc4
+	bne su_g1
+	inc __rc5
+su_g1:
+	rts
+su_put:
+	sta [__rc8], z
+	inc __rc8
+	bne su_p1
+	inc __rc9
+	bne su_p1
+	inc __rc10
+su_p1:
+	rts

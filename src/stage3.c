@@ -1,12 +1,12 @@
 /*
- * MEGA#Markdown v1.0 - resident Stage 3 helpers: themes, overlays,
+ * MEGA#Markdown v1.01 - resident Stage 3 helpers: themes, overlays,
  * preferences defaults, SID sounds, RTC, autosave and crash recovery.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
 
 uint8_t th_bg = 6, th_text = 1, th_status = 15, th_head = 13, th_menu = 14;
-prefs_t prefs = {PREFS_MAGIC, 0, 0, 0, 1, 5, 0, 1, 1, 1, 1, 1, 1, 1};
+prefs_t prefs = {PREFS_MAGIC, 0, 0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1}; /* v1.01: sounds on */
 char cur_name[17] = FILE_NAME;
 uint8_t cur_dev = 0, as_flag = 0;
 
@@ -42,13 +42,30 @@ void format_cmd(uint8_t c)
     format_ov(c);
 }
 
+/* Preview; P / CTRL+P there opens the Preferences window over it (the
+ * UI overlay replaces the preview code, so preview_ov returns, Prefs runs,
+ * and the preview resumes at the same place). */
 void preview(void)
 {
-    apply_theme(prefs.ptheme);
-    ovl_load(OV_PREVIEW);
-    preview_ov();
+    uint8_t r = 0;
+    for (;;) {
+        apply_theme(prefs.ptheme);
+        ovl_load(OV_PREVIEW);
+        if (!preview_ov(r)) break;
+        r = 1;
+        ovl_load(OV_UI);
+        prefs_ov(1);
+    }
     apply_theme(prefs.theme);
 }
+
+/* CTRL+cursor keys: the code is in the files/Format overlay. */
+__attribute__((noinline)) void ctrl_move(uint8_t k, uint8_t back)
+{
+    ovl_load(OV_X);
+    ctrl_move_ov(k, back);
+}
+
 
 uint8_t ask_unsaved(void)
 {
