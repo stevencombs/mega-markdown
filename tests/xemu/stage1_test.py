@@ -284,7 +284,7 @@ x.shot(OUT + "/s1-10-floppy-reload.png")
 # ---------------------------------------------------------------- quit
 x.type("x"); x.key("Escape"); settle()
 check("ESC with unsaved text asks first", "UNSAVED" in x.status(), x.status().strip())
-x.key("Escape"); settle(4)
+x.key("d"); settle(4)  # v1.0: [S]ave [D]iscard [C]ancel prompt
 x.shot(OUT + "/s1-11-quit-basic.png")
 scr = "\n".join(x.screen())
 x.stop()
