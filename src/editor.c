@@ -9,7 +9,7 @@
 uint32_t top = 0;            /* logical position of the first shown row */
 uint32_t mark = NO_MARK;     /* selection anchor (the cursor is the other end) */
 static uint32_t clip_len = 0;
-static uint8_t quit_armed = 0, bs_chain = 0;
+static uint8_t bs_chain = 0;
 static char find_text[32], repl_text[32], numbuf[8];
 
 /* ---- Rows (soft word wrap at the screen width) ------------------------ */
@@ -98,49 +98,80 @@ static void keep_cursor_visible(void)
     }
 }
 
+HI_CODE
 /* ---- Status bar ------------------------------------------------------- */
-static void draw_status(void)
+static const char months[] = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC";
+static char *put_bcd(char *p, uint8_t v)
+{
+    *p++ = (char)('0' + (v >> 4));
+    *p++ = (char)('0' + (v & 15));
+    return p;
+}
+
+void draw_status(void)
 {
     char line[100];
     char *p = line;
     uint32_t col = gs - line_start(gs) + 1;
+    uint8_t w = cols == 80, m;
+    extern uint8_t as_hh, as_mm;
     p = put_str(p, " ");
-    if (cols == 80) p = put_str(p, "MEGA#Markdown " MM_VERSION "  ");
+    if (w) p = put_str(p, "MEGA#Markdown " MM_VERSION "  ");
     /* At 40 columns a message replaces the whole bar (messages are kept to
      * 38 characters), so it is never cut off. */
-    if (cols == 80 || !msg[0]) {
-        p = put_str(p, FILE_NAME);
+    if ((w || !msg[0]) && prefs.st_file) {
+        p = put_str(p, cur_name);
         p = put_str(p, dirty ? "* " : "  ");
     }
     if (msg[0]) {
         p = put_str(p, msg);
-    } else if (cols == 80) {
-        p = put_str(p, "Ln ");
-        p = put_u32(p, cur_line);
-        p = put_str(p, " Col ");
-        p = put_u32(p, col);
-        p = put_str(p, "  ");
-        p = put_u32(p, wc_words);
-        p = put_str(p, wc_ready ? " words  " : "~words  ");
-        p = put_u32(p, text_len());
-        p = put_str(p, " chars");
-        if (mark != NO_MARK) p = put_str(p, "  SEL");
-        p = put_str(p, "  80c");
     } else {
-        p = put_str(p, "L");
-        p = put_u32(p, cur_line);
-        p = put_str(p, ":");
-        p = put_u32(p, col);
-        p = put_str(p, " W");
-        p = put_u32(p, wc_words);
-        p = put_str(p, wc_ready ? " C" : "~C");
-        p = put_u32(p, text_len());
-        if (mark != NO_MARK) p = put_str(p, " SEL");
+        if (prefs.st_pos) {
+            p = put_str(p, w ? "Ln " : "L");
+            p = put_u32(p, cur_line);
+            p = put_str(p, w ? " Col " : ":");
+            p = put_u32(p, col);
+            p = put_str(p, " ");
+        }
+        if (prefs.st_counts) {
+            if (!w) p = put_str(p, "W");
+            p = put_u32(p, wc_words);
+            p = put_str(p, w ? (wc_ready ? " words " : "~words ") : (wc_ready ? " C" : "~C"));
+            p = put_u32(p, text_len());
+            p = put_str(p, w ? " chars " : " ");
+        }
+        if (mark != NO_MARK) p = put_str(p, "SEL ");
+        if (prefs.st_as && prefs.autosave) {
+            p = put_str(p, "AS");
+            if (as_flag && w) { *p++ = ' '; p = put_bcd(p, as_hh); *p++ = ':'; p = put_bcd(p, as_mm); }
+            *p++ = ' ';
+        }
+        if (prefs.st_date && w) {
+            p = put_bcd(p, rtc_bcd(3));
+            *p++ = '-';
+            m = rtc_bcd(4);
+            m = (uint8_t)((m >> 4) * 10 + (m & 15));
+            if (m < 1 || m > 12) m = 1;
+            memcpy(p, months + (m - 1) * 3, 3);
+            p += 3;
+            p = put_str(p, "-20");
+            p = put_bcd(p, rtc_bcd(5));
+            *p++ = ' ';
+        }
+        if (prefs.st_clock) {
+            p = put_bcd(p, rtc_bcd(2));
+            *p++ = ':';
+            p = put_bcd(p, rtc_bcd(1));
+        }
     }
     *p = 0;
+    /* too long for 80 columns: drop the "MEGA#Markdown 1.0  " title */
+    if (w && p - line > cols) memmove(line + 1, line + sizeof("MEGA#Markdown " MM_VERSION "  "), (uint8_t)(p - line - sizeof("MEGA#Markdown " MM_VERSION "  ") + 1));
+    if (strlen(line) > cols) line[cols] = 0;
     status_line(line);
 }
 
+#pragma clang section text="" rodata=""
 /* ---- Redraw ------------------------------------------------------------ */
 static void sel_range(uint32_t *a, uint32_t *b)
 {
@@ -393,6 +424,7 @@ static void do_paste(void)
     edit_insert(gs, CLIP_BASE, clip_len);
 }
 
+HI_CODE
 /* ---- Find & replace --------------------------------------------------------- */
 static uint8_t fold(uint8_t c) { return (c >= 'A' && c <= 'Z') ? (uint8_t)(c | 0x20) : c; }
 
@@ -488,7 +520,6 @@ static void do_replace(void)
 }
 
 /* The go-to, outline and help code runs from $A000+ (see mm.h HI_CODE). */
-HI_CODE
 /* ---- Go to line --------------------------------------------------------------- */
 static void do_goto(void)
 {
@@ -579,90 +610,6 @@ static void do_outline(void)
     }
 }
 
-/* ---- Help -------------------------------------------------------------------- */
-/* Help pages: one string, lines end in \n, pages end in \f. Kept in the
- * $A000+ region with the code that shows it. */
-__attribute__((section(".hirodata.help"))) static const char help_text[] =
-    "MEGA#Markdown " MM_VERSION "   HELP 1/2" "\n"
-    "(c) 2027 retroCombs Media, LLC  MIT" "\n"
-    "" "\n"
-    "CTRL+P / MEGA+P  menus (or click bar)" "\n"
-    "  LEFT/RIGHT menu  UP/DOWN item" "\n"
-    "  RETURN choose    ESC close" "\n"
-    "CTRL+U / MEGA+U  preview (ESC back)" "\n"
-    "CAPS LOCK down=80 col, up=40 col" "\n"
-    "CTRL+W / MEGA+W / F7  switch 80/40" "\n"
-    "CTRL+A / MEGA+A / F1  this help" "\n"
-    "CTRL+D / MEGA+D / F3  save floppy" "\n"
-    "CTRL+L / MEGA+L / F4  load floppy" "\n"
-    "CTRL+B / F5  save SD (NOTES.MD 64KB)" "\n"
-    "CTRL+R / MEGA+R / F6  load SD" "\n"
-    "ESC / CTRL+Q / MEGA+Q  quit" "\n"
-    "  (press twice if unsaved)" "\n"
-    "MEGA+B bold    MEGA+I italic" "\n"
-    "Format menu: headings, lists, quote," "\n"
-    "  code, link, image; wraps a selection" "\n"
-    "" "\n"
-    "Any key: next page" "\n"
-    "\f"
-    "CTRL+Z / MEGA+Z  undo (20 steps)" "\n"
-    "CTRL+Y / MEGA+Y  redo" "\n"
-    "CTRL+K / MEGA+K  mark: start selection" "\n"
-    "CTRL+C / MEGA+C  copy (no mark: line)" "\n"
-    "CTRL+X / MEGA+X  cut  (no mark: line)" "\n"
-    "CTRL+V / MEGA+V  paste" "\n"
-    "CTRL+F / MEGA+F  find (any case)" "\n"
-    "CTRL+N / MEGA+N  find next" "\n"
-    "CTRL+E / MEGA+E  replace: Y/N/A/ESC" "\n"
-    "CTRL+G / MEGA+G  go to line ($=end)" "\n"
-    "CTRL+O / MEGA+O  heading outline" "\n"
-    "" "\n"
-    "Cursor keys move   HOME line start" "\n"
-    "CLR (SHIFT+HOME)  top of document" "\n"
-    "DEL backspace   INST delete right" "\n"
-    "RETURN new line   TAB 4 spaces" "\n"
-    "* - + or 1. lists continue on RETURN;" "\n"
-    "  RETURN on an empty marker ends it" "\n"
-    "1351 mouse: click the menus, items," "\n"
-    "  or text to move the cursor" "\n"
-    "" "\n"
-    "Any key: back to the text" "\n"
-    "\f";
-__attribute__((section(".hirodata.help"))) static const char about_text[] =
-    "MEGA#Markdown " MM_VERSION "\n"
-    "\n"
-    "A Markdown editor for the MEGA65.\n"
-    "(c) 2027 retroCombs Media, LLC  MIT\n"
-    "Built with AI help. paypal.me/stevencombs\n"
-    "\n"
-    "Any key: back to the text\n"
-    "\f";
-
-/* Show one page (up to \f) and wait for a key; returns the next page. */
-static const char *show_page(const char *t)
-{
-    uint8_t y = TEXT_TOP, x;
-    uint8_t *d;
-    clear_rows(TEXT_TOP, STATUS_ROW);
-    while (*t && *t != '\f') {
-        d = SCREEN + (uint16_t)y * cols + 1;
-        for (x = 1; *t && *t != '\n' && *t != '\f'; t++)
-            if (x++ < cols) *d++ = (uint8_t)*t;
-        if (*t == '\n') t++;
-        y++;
-    }
-    row_colour(TEXT_TOP, COL_HEAD);
-    wait_key();
-    return *t ? t + 1 : t;
-}
-
-static void show_help(void)
-{
-    msg[0] = 0;
-    draw_status();
-    show_page(show_page(help_text));
-}
-
 #pragma clang section text="" rodata=""
 void set_columns(uint8_t c)
 {
@@ -673,6 +620,7 @@ void set_columns(uint8_t c)
 
 void after_load(void)
 {
+    recover_mark_clean();
     top = 0;
     mark = NO_MARK;
     undo_clear();
@@ -687,16 +635,19 @@ static void try_quit(void)
         mark = NO_MARK;
         return;
     }
-    if (quit_armed || !dirty) system_reset();
-    quit_armed = 1;
-    set_msg("UNSAVED! ESC OR CTRL+Q AGAIN TO QUIT");
+    if (!ask_unsaved()) return;
+    recover_mark_clean();
+    system_reset();
 }
 
-/* ---- Commands (keys and menu items) ----------------------------------------- */
-static void show_about(void)
+static void save_cur(void)
 {
-    show_page(about_text);
+    if (cur_dev == 1) sd_save(); else floppy_save();
 }
+
+static void ui(void) { ovl_load(OV_UI); }
+
+/* ---- Commands (keys and menu items) ----------------------------------------- */
 
 static void do_key(uint8_t k)
 {
@@ -716,7 +667,7 @@ static void do_key(uint8_t k)
         undo_group();
         for (i = 0; i < TAB_WIDTH; i++) insert_bytes(" ");
         break;
-    case 0xF1: case 0xF2: case 0x01: case 0xC1: show_help(); break;
+    case 0xF1: case 0xF2: case 0x01: case 0xC1: ui(); help_ov(0); break;
     case 0xF7: case 0xF8: case 0x17: case 0x97: case 0xD7:
         set_columns(cols == 80 ? 40 : 80); break;
     case 0xF3: case 0x04: case 0xC4: floppy_save(); break;
@@ -748,15 +699,37 @@ static void do_key(uint8_t k)
     case 0x07: case 0xC7: do_goto(); break;
     case 0x0F: case 0xCF: do_outline(); break;
     case 0x1B: case 0xD1: try_quit(); break;
-    case 0x10: case 0xD0: k = menu_run(0, 0); if (k) do_key(k); break;
+    case 0x10: case 0xD0: k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
     case 0x15: case 0xD5: preview(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
     case 0xC9: format_cmd(CMD_ITAL); break;
-    case CMD_PREFS: set_msg("PREFERENCES ARRIVE IN STAGE 3"); break;
-    case CMD_ABOUT: show_about(); break;
+    case CMD_PREFS: ui(); prefs_ov(); apply_theme(prefs.theme); set_mode(cols); break;
+    case CMD_THEME:
+        prefs.theme = (uint8_t)((prefs.theme + 1) % NTHEMES);
+        apply_theme(prefs.theme);
+        set_mode(cols);
+        break;
+    case CMD_ABOUT: ui(); help_ov(1); break;
+    case CMD_SAVE: save_cur(); break;
+    case CMD_SAVEAS: ovl_load(OV_X); if (files_ov(1)) save_cur(); break;
+    case CMD_OPEN:
+        if (!ask_unsaved()) break;
+        ovl_load(OV_X);
+        if (files_ov(0)) { if (cur_dev == 1) sd_load(); else floppy_load(); }
+        break;
+    case CMD_NEW:
+        if (!ask_unsaved()) break;
+        buf_reset();
+        cur_line = 1;
+        dirty = 0;
+        after_load();
+        strcpy(cur_name, "UNTITLED.MD");
+        cur_dev = 0;
+        set_msg("NEW DOCUMENT");
+        break;
     default:
         if (k >= CMD_H1 && k <= CMD_IMAGE) format_cmd(k);
-        else if (k >= 32 && k <= 126) type_char(k);
+        else if (k >= 32 && k <= 126) { type_char(k); sound(1); }
         break;
     }
 }
@@ -792,15 +765,51 @@ int main(void)
 {
     uint8_t k, mod, caps_last, caps_now, need_redraw = 0;
 
+    uint8_t min_last = 0xFF, idle = 0;
+    extern char __store_end[], __data_start[], __data_load_start[], __data_size[];
     irq_off();
+    /* ld/link.ld puts .data at $1600 (VMA) but the llvm-mos Commodore
+     * start-up code never copies it there (it expects .data inside the
+     * loaded PRG), so copy the initial values from the PRG image here. */
+    memcpy(__data_start, __data_load_start, (uint16_t)__data_size);
+    /* The overlay/font store (loaded at $B800-$F6FF) goes to bank 1 first.
+     * The byte after the store is $5A only straight after a LOAD: a second
+     * RUN (or SYS) without reloading must not copy again, because the
+     * window ($B800-$CFFF) then holds the last overlay, not the store. */
+    if (lpeek((uint16_t)__store_end) == 0x5A) {
+        lcopy(STORE_VMA, STORE_BANK, (uint16_t)__store_end - STORE_VMA);
+        lpoke((uint16_t)__store_end, 0);
+    }
+    prefs_load();
+    apply_theme(prefs.theme);
     video_init();
     flush_keys();
     buf_reset();
     undo_clear();
-    set_msg("CTRL+P = MENU, CTRL+A = HELP");
     caps_last = PEEK(0xD611) & 0x40;
     if (!caps_last) set_mode(40);
-    redraw();
+    if (prefs.splash) { ui(); splash_ov(0); }
+    if (lpeek(RECOVER_HDR) == 'M' && lpeek(RECOVER_HDR + 1) == 'M' && lpeek(RECOVER_HDR + 2) == 'R'
+        && lpeek(RECOVER_HDR + 3) == '1' && lpeek(RECOVER_HDR + 8) == 1) {
+        uint32_t L;
+        lcopy(RECOVER_HDR + 4, (uint32_t)&L, 4);
+        ui();
+        if (L && L < BUF_SIZE - 0x100 && recover_ov()) {
+            lcopy(RECOVER_TXT, BUF_BASE, (uint16_t)(L > 0xFFFF ? 0xFFFF : L));
+            if (L > 0xFFFF) lcopy(RECOVER_TXT + 0xFFFF, BUF_BASE + 0xFFFF, (uint16_t)(L - 0xFFFF));
+            gs = L;
+            cache_flush();
+            gap_to(0);
+            cur_line = 1;
+            dirty = 1;
+            set_msg("RECOVERED, SAVE IT SOON");
+        } else {
+            recover_mark_clean();
+        }
+    }
+    if (!msg[0]) set_msg("CTRL+P = MENU, CTRL+A = HELP");
+    set_mode(cols);
+    editor_refresh();
 
     for (;;) {
         /* CAPS LOCK as the 40/80 key, like the C128 core for the MEGA65:
@@ -824,6 +833,11 @@ int main(void)
                 need_redraw = !redraw();
             } else if (wc_step()) {
                 draw_status();
+            } else if (!++idle && rtc_bcd(1) != min_last) {
+                /* about once a minute: clock and autosave */
+                min_last = rtc_bcd(1);
+                autosave_tick();
+                draw_status();
             }
             continue;
         }
@@ -841,7 +855,6 @@ int main(void)
             else if (k == 0x03) k = 0xC3; /* copy, same as MEGA+C */
         }
         if (k == 0x03) k = 0x1B;
-        if (k != 0x1B) quit_armed = 0;
         if (k != 0x14) bs_chain = 0;
         msg[0] = 0;
 
@@ -849,7 +862,7 @@ int main(void)
          * the key can act only as 40/80. SHIFT still gives capitals. */
         if ((mod & 0x40) && !(mod & 0x03) && k >= 'A' && k <= 'Z') k = (uint8_t)(k + 32);
 
-        if (k >= CMD_FIRST && k <= CMD_LAST) continue; /* menu-only codes */
+        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_THEME)) continue; /* menu-only codes */
         do_key(k);
     }
     return 0;

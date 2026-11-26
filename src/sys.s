@@ -168,3 +168,45 @@ system_reset:
 	lda #$64
 	sta $D030
 	jmp ($FFFC)
+
+; uint8_t sd_opendir(void): Hyppo trap $12 (opendir, dos.asm) on the
+; current directory. Returns the file descriptor, or $FF on failure.
+.global sd_opendir
+.section .text.sd_opendir,"ax",@progbits
+sd_opendir:
+	lda #$12
+	sta $D640
+	clv
+	bcc sod_fail
+	rts
+sod_fail:
+	lda #$FF
+	rts
+
+; uint8_t sd_readdir(uint8_t fd): Hyppo trap $14 (readdir) with X = fd and
+; Y = $1E, so the dirent (long name at +0, its length at +64, length at
+; +81, attributes at +85; see mega65-libc dirent.s) lands at $1E00 (mm.h HYPPO_PAGE).
+; Returns 1, or 0 at the end of the directory.
+.global sd_readdir
+.section .text.sd_readdir,"ax",@progbits
+sd_readdir:
+	tax
+	ldy #$1E
+	lda #$14
+	sta $D640
+	clv
+	lda #0
+	bcc srd_end
+	lda #1
+srd_end:
+	rts
+
+; void sd_closedir(uint8_t fd): Hyppo trap $16 (closedir).
+.global sd_closedir
+.section .text.sd_closedir,"ax",@progbits
+sd_closedir:
+	tax
+	lda #$16
+	sta $D640
+	clv
+	rts

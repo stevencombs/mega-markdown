@@ -67,19 +67,31 @@ static void after_kernal(void)
     flush_keys();
 }
 
+/* "S0:name" / "name,S,W" built from cur_name (in the low region: the
+ * KERNAL reads it while its ROM is mapped). */
+static char fname[28];
+static const char *fn(const char *pre, const char *post)
+{
+    put_str(put_str(put_str(fname, pre), cur_name), post)[0] = 0;
+    return fname;
+}
+
 void floppy_save(void)
 {
     uint32_t i, L = text_len();
+    uint8_t c;
     kernal_enter();
     if (!open_ch15()) { after_kernal(); return; }
     cbm_k_close(15);
-    disk_cmd("S0:" FILE_NAME); /* scratch the old copy (error if none: fine) */
+    disk_cmd(fn("S0:", "")); /* scratch the old copy (error if none: fine) */
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
-    cbm_k_setnam(FILE_NAME ",S,W");
+    cbm_k_setnam(fn("", ",S,W"));
     if (cbm_k_open() == 0 && cbm_k_chkout(2) == 0) {
         for (i = 0; i < L; i++) {
-            cbm_k_chrout(char_at(i));
+            c = char_at(i);
+            if (c == '\n' && prefs.crlf) cbm_k_chrout('\r');
+            cbm_k_chrout(c);
             if (cbm_k_readst() & 0x83) break; /* device gone / timeout */
         }
     }
@@ -88,9 +100,91 @@ void floppy_save(void)
     read_dos_status();
     if (status_ok()) {
         dirty = 0;
+        cur_dev = 8;
         set_msg("SAVED TO FLOPPY (UNIT 8)");
     }
     after_kernal();
+    if (!dirty) { recover_mark_clean(); sound(2); }
+}
+
+/* Floppy directory ("$"): file names into FLIST (32 bytes each). Returns
+ * the count, or $FF with msg set when there is no drive. */
+uint8_t floppy_dir(void)
+{
+    uint8_t n = 0, c, q, i, line = 0;
+    kernal_enter();
+    if (!open_ch15()) { after_kernal(); return 0xFF; }
+    kernal_setbnk00();
+    cbm_k_setlfs(2, 8, 0);
+    cbm_k_setnam("$");
+    if (cbm_k_open() == 0 && cbm_k_chkin(2) == 0) {
+        cbm_k_chrin(); cbm_k_chrin();            /* load address */
+        while (n < 128) {
+            cbm_k_chrin();                        /* line link */
+            c = cbm_k_chrin();
+            if (cbm_k_readst() & 0x40) break;
+            cbm_k_chrin(); cbm_k_chrin();         /* block count */
+            q = 0; i = 0;
+            while ((c = cbm_k_chrin()) != 0) {
+                if (cbm_k_readst() & 0xBF) break;
+                if (c == '"') q++;
+                else if (q == 1 && i < 16) fname[i++] = (char)c;
+            }
+            fname[i] = 0;
+            if (line++ && q == 2 && i) {          /* line 0 is the disk name */
+                lcopy((uint32_t)fname, FLIST + (uint16_t)n * 32, 17);
+                n++;
+            }
+            if (cbm_k_readst() & 0x40) break;
+        }
+    }
+    cbm_k_clrch();
+    cbm_k_close(2);
+    cbm_k_close(15);
+    after_kernal();
+    return n;
+}
+
+/* Preferences as a small SEQ file MM.CFG on the floppy. */
+void prefs_save(void)
+{
+    uint8_t i;
+    kernal_enter();
+    if (!open_ch15()) { after_kernal(); return; }
+    cbm_k_close(15);
+    disk_cmd("S0:MM.CFG");
+    kernal_setbnk00();
+    cbm_k_setlfs(2, 8, 2);
+    cbm_k_setnam("MM.CFG,S,W");
+    if (cbm_k_open() == 0 && cbm_k_chkout(2) == 0)
+        for (i = 0; i < sizeof(prefs); i++) cbm_k_chrout(((uint8_t *)&prefs)[i]);
+    cbm_k_clrch();
+    cbm_k_close(2);
+    read_dos_status();
+    after_kernal();
+}
+
+void prefs_load(void)
+{
+    uint8_t i;
+    prefs_t p;
+    kernal_enter();
+    if (!open_ch15()) { after_kernal(); msg[0] = 0; return; }
+    kernal_setbnk00();
+    cbm_k_setlfs(2, 8, 2);
+    cbm_k_setnam("MM.CFG,S,R");
+    if (cbm_k_open() == 0) {
+        read_status_ch15();
+        if (status_ok() && cbm_k_chkin(2) == 0) {
+            for (i = 0; i < sizeof(p); i++) ((uint8_t *)&p)[i] = cbm_k_chrin();
+            if (p.magic == PREFS_MAGIC && !(cbm_k_readst() & 0x80)) prefs = p;
+        }
+    }
+    cbm_k_clrch();
+    cbm_k_close(2);
+    cbm_k_close(15);
+    after_kernal();
+    msg[0] = 0;
 }
 
 static void reset_buffer(void)
@@ -133,7 +227,7 @@ void floppy_load(void)
     if (!open_ch15()) { after_kernal(); return; }
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
-    cbm_k_setnam(FILE_NAME ",S,R");
+    cbm_k_setnam(fn("", ",S,R"));
     if (cbm_k_open()) {
         cbm_k_close(2);
         cbm_k_close(15);
@@ -167,6 +261,7 @@ void floppy_load(void)
     cbm_k_close(15);
     after_kernal(); /* ROM out again before after_load (code at $A000+) */
     finish_load();
+    cur_dev = 8;
     set_msg(ok ? "LOADED FROM FLOPPY" : "FILE TOO BIG, TRUNCATED");
 }
 
@@ -194,12 +289,11 @@ static uint8_t sd_open_notes(void)
     uint8_t fd;
     closeall();
     /* Hyppo setname needs the name at the start of a page in the bottom
-     * 32 KB of bank 0; like mega65-libc's open(), use $0100 (the bottom of
-     * the CPU stack page, far below the stack pointer). */
-    strcpy((char *)0x0100, FILE_NAME);
-    fd = sd_open((const char *)0x0100);
+     * 32 KB of bank 0: our reserved page $1E00 (mm.h HYPPO_PAGE). */
+    strcpy((char *)HYPPO_PAGE, cur_name);
+    fd = sd_open((const char *)HYPPO_PAGE);
     if (fd < 0xFD) return fd;
-    sd_error(fd == 0xFD ? "SD: SETNAME" : fd == 0xFE ? "SD: NO NOTES.MD" : "SD: OPEN NOTES.MD",
+    sd_error(fd == 0xFD ? "SD: SETNAME" : fd == 0xFE ? "SD: FILE MISSING" : "SD: OPEN FAILED",
              hyppo_geterror());
     return 0xFF;
 }
@@ -209,19 +303,25 @@ void sd_save(void)
     uint8_t fd;
     uint32_t L = text_len(), pos = 0, written = 0, size = 0;
     uint16_t i, n;
+    uint8_t c, pend = 0;
     char *p;
 
+    if (prefs.crlf) /* each LF becomes CR LF */
+        for (i = 0, pos = 0; pos < L; pos++) if (char_at(pos) == '\n') written++;
+    L += written;
+    written = 0;
+    pos = 0;
     /* Pass 1: measure the file (writefile cannot grow it). */
     fd = sd_open_notes();
     if (fd == 0xFF) return;
     while ((n = hyppo_readfile()) != 0) size += n;
     close(fd);
     if (size == 0) {
-        set_msg("SD: NOTES.MD IS 0 BYTES, MAKE IT 64KB");
+        set_msg("SD: FILE IS 0 BYTES, MAKE IT 64KB");
         return;
     }
     if (size < L) {
-        p = put_str(msg, "SD: NOTES.MD ");
+        p = put_str(msg, "SD: FILE ");
         p = put_u32(p, size);
         p = put_str(p, " B, TEXT ");
         p = put_u32(p, L);
@@ -233,7 +333,12 @@ void sd_save(void)
     fd = sd_open_notes();
     if (fd == 0xFF) return;
     while (written < size) {
-        for (i = 0; i < 512; i++) sector[i] = (pos < L) ? char_at(pos++) : ' ';
+        for (i = 0; i < 512; i++) {
+            if (pend) { sector[i] = '\n'; pend = 0; continue; }
+            c = (pos < text_len()) ? char_at(pos++) : ' ';
+            if (c == '\n' && prefs.crlf) { c = '\r'; pend = 1; }
+            sector[i] = c;
+        }
         POKE(0xD689, PEEK(0xD689) | 0x80); /* SD buffer, not the floppy buffer */
         lcopy((uint32_t)sector, 0xFFD6E00UL, 512);
         n = hyppo_writefile();
@@ -249,7 +354,10 @@ void sd_save(void)
         return;
     }
     dirty = 0;
-    p = put_str(msg, "SAVED TO SD NOTES.MD, ");
+    cur_dev = 1;
+    recover_mark_clean();
+    sound(2);
+    p = put_str(msg, "SAVED TO SD, ");
     p = put_u32(p, L);
     put_str(p, " B")[0] = 0;
 }
@@ -273,6 +381,7 @@ void sd_load(void)
     }
     close(fd);
     finish_load();
+    cur_dev = 1;
     if (ok) {
         char *p = put_str(msg, "LOADED FROM SD, ");
         p = put_u32(p, total);

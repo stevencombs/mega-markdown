@@ -1,0 +1,132 @@
+/*
+ * MEGA#Markdown v1.0 - resident Stage 3 helpers: themes, overlays,
+ * preferences defaults, SID sounds, RTC, autosave and crash recovery.
+ * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
+ */
+#include "mm.h"
+
+uint8_t th_bg = 6, th_text = 1, th_status = 15, th_head = 13, th_menu = 14;
+prefs_t prefs = {PREFS_MAGIC, 0, 0, 0, 1, 5, 0, 1, 1, 1, 1, 1, 1, 1};
+char cur_name[17] = FILE_NAME;
+uint8_t cur_dev = 0, as_flag = 0;
+
+HI_CODE
+/* bg, text, status, head, menu for each theme:
+ * 0 Classic MEGA65 Blue, 1 Dark Charcoal, 2 Retro Amber, 3 Retro Green */
+static const uint8_t themes[NTHEMES][5] = {
+    {6, 1, 15, 13, 14}, {0, 15, 12, 1, 11}, {0, 8, 7, 7, 8}, {0, 5, 13, 13, 5}};
+
+void apply_theme(uint8_t t)
+{
+    const uint8_t *c = themes[t < NTHEMES ? t : 0];
+    th_bg = c[0]; th_text = c[1]; th_status = c[2]; th_head = c[3]; th_menu = c[4];
+    POKE(0xD020, th_bg);
+    POKE(0xD021, th_bg);
+}
+
+/* ---- Overlays ------------------------------------------------------------ */
+extern char __ovp_lma[], __ovp_size[], __ovu_lma[], __ovu_size[], __ovx_lma[], __ovx_size[];
+static uint8_t ovl_cur = 0xFF;
+void ovl_load(uint8_t id)
+{
+    static char *const lma[3] = {__ovp_lma, __ovu_lma, __ovx_lma};
+    static char *const size[3] = {__ovp_size, __ovu_size, __ovx_size};
+    if (id == ovl_cur) return;
+    lcopy(STORE_PHYS(lma[id]), STORE_VMA, (uint16_t)size[id]);
+    ovl_cur = id;
+}
+
+void format_cmd(uint8_t c)
+{
+    ovl_load(OV_X);
+    format_ov(c);
+}
+
+void preview(void)
+{
+    apply_theme(prefs.ptheme);
+    ovl_load(OV_PREVIEW);
+    preview_ov();
+    apply_theme(prefs.theme);
+}
+
+uint8_t ask_unsaved(void)
+{
+    if (!dirty) return 1;
+    ovl_load(OV_UI);
+    return unsaved_ov();
+}
+
+/* ---- SID (SID 1 at $D400, MEGA65 User's Guide SID appendix) --------------- */
+volatile uint8_t snd_n = 0; /* sounds played (SID registers are write-only) */
+void sound(uint8_t kind)
+{
+    static const uint8_t fhi[3] = {0x30, 0x60, 0x22};
+    uint16_t i;
+    if (!prefs.sound) return;
+    POKE(0xD418, 0x0F);            /* volume 15 */
+    POKE(0xD405, kind == 2 ? 0x09 : 0x00); /* attack/decay */
+    POKE(0xD406, 0x00);            /* sustain 0 / release 0 */
+    POKE(0xD400, 0);
+    POKE(0xD401, fhi[kind]);
+    POKE(0xD404, kind == 1 ? 0x81 : 0x11); /* noise or triangle, gate on */
+    for (i = 0; i < (kind == 2 ? 6000U : 400U); i++) POKE(0xD020, PEEK(0xD020));
+    POKE(0xD404, kind == 1 ? 0x80 : 0x10); /* gate off */
+    snd_n++;
+}
+
+/* ---- RTC ($FFD7110-$FFD7115, BCD; iomap.txt RTC:RTCSEC..RTCYEAR) ----------- */
+uint8_t rtc_bcd(uint8_t reg)
+{
+    uint8_t v = lpeek(0xFFD7110UL + reg);
+    if (reg == 2) v &= 0x3F;       /* hours: bit 7 = 24 h mode flag */
+    return v;
+}
+
+static uint16_t now_min(void)
+{
+    uint8_t h = rtc_bcd(2), m = rtc_bcd(1);
+    return (uint16_t)(((h >> 4) * 10 + (h & 15)) * 60 + (m >> 4) * 10 + (m & 15));
+}
+
+/* ---- Autosave + crash recovery ---------------------------------------------
+ * When the text is unsaved and the interval has passed, the whole text is
+ * copied to Attic RAM ($8000100) with a header at $8000000. Attic RAM
+ * survives a reset (not a power-off); on the next start the editor offers
+ * to bring the text back. Saving, loading, New and Quit clear the header. */
+static uint16_t as_last = 0xFFFF;
+uint8_t as_hh, as_mm;
+void autosave_tick(void)
+{
+    uint16_t n = now_min(), d;
+    uint32_t L;
+    if (as_last == 0xFFFF) as_last = n;
+    if (!prefs.autosave || !dirty) { as_last = n; return; }
+    d = (uint16_t)((n + 1440 - as_last) % 1440);
+    if (d < prefs.as_min) return;
+    as_last = n;
+    L = text_len();
+    {
+        /* lcopy counts are 16-bit: copy in 32 KB pieces */
+        uint32_t p = 0, src, n2;
+        while (p < L) {
+            src = p < gs ? BUF_BASE + p : BUF_BASE + ge + (p - gs);
+            n2 = (p < gs ? gs : L) - p;
+            if (n2 > 0x8000) n2 = 0x8000;
+            lcopy(src, RECOVER_TXT + p, (uint16_t)n2);
+            p += n2;
+        }
+    }
+    lpoke(RECOVER_HDR, 'M'); lpoke(RECOVER_HDR + 1, 'M');
+    lpoke(RECOVER_HDR + 2, 'R'); lpoke(RECOVER_HDR + 3, '1');
+    lcopy((uint32_t)&L, RECOVER_HDR + 4, 4);
+    lpoke(RECOVER_HDR + 8, 1);
+    as_flag = 1;
+    as_hh = rtc_bcd(2); as_mm = rtc_bcd(1);
+}
+
+void recover_mark_clean(void)
+{
+    lpoke(RECOVER_HDR + 8, 0);
+    as_flag = 0;
+}
