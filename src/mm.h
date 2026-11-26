@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.0-s1"
+#define MM_VERSION "1.0-s2"
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -23,7 +23,9 @@
  *   $56000-$5BFFF  undo text (24 KB)
  *   $5C000-$5EFFF  clipboard (12 KB)
  *   $5F000-$5F7FF  ASCII font
- *   $5F800-$5FFFF  heading outline table
+ *   $5F800-$5F9DF  heading outline table
+ *   $5FB00-$5FB0F  sprite pointer list (16-bit pointers, SPRPTR16)
+ *   $5FC00-$5FFFF  sprite data (mouse pointer, menu highlight bar)
  * Screen RAM $0800 (bank 0), colour RAM $FF80000.                        */
 #define BUF_BASE   0x40000UL
 #define BUF_SIZE   0x14000UL
@@ -39,7 +41,48 @@
 #define COLRAM     0xFF80000UL
 #define END_POS    0xFFFFFFFFUL
 #define NO_MARK    0xFFFFFFFFUL
-#define TEXT_ROWS  24
+/* Screen: menu bar on row 0, text on rows 1-23, status bar on row 24. */
+#define TEXT_TOP   1
+#define TEXT_ROWS  23
+#define STATUS_ROW 24
+#define SPR_PTRS   0x5FB00UL
+#define SPR_DATA   0x5FC00UL   /* sprite 0: mouse pointer (64 bytes) */
+#define SPR_BAR    0x5FC40UL   /* sprites 1-3: highlight bar, 192 bytes each */
+
+/* Code placed in $A000-$CFFF (RAM while we run; see ld/link.ld). Nothing
+ * here may run while the KERNAL ROM is mapped in (io.c, kernal_enter). */
+#define HI_CODE _Pragma("clang section text=\".hitext\" rodata=\".hirodata\"")
+
+/* Commands that only come from the menus (no key produces them). */
+#define CMD_H1     0xE0
+#define CMD_H2     0xE1
+#define CMD_H3     0xE2
+#define CMD_BOLD   0xE3
+#define CMD_ITAL   0xE4
+#define CMD_CODE   0xE5
+#define CMD_BLOCK  0xE6
+#define CMD_BULLET 0xE7
+#define CMD_NUM    0xE8
+#define CMD_QUOTE  0xE9
+#define CMD_LINK   0xEA
+#define CMD_IMAGE  0xEB
+#define CMD_PREFS  0xEC
+#define CMD_ABOUT  0xED
+#define CMD_FIRST  0xE0
+#define CMD_LAST   0xED
+
+/* Custom glyphs in the font's control-code slots (tools/mkfont.py). */
+#define G_MEGA   0x01
+#define G_HLINE  0x02
+#define G_VLINE  0x03
+#define G_TL     0x04
+#define G_TR     0x05
+#define G_BL     0x06
+#define G_BR     0x07
+#define G_BULLET 0x08
+#define G_BLOCK  0x09
+#define G_QBAR   0x0A
+#define G_DASH   0x0B
 
 #define FILE_NAME "NOTES.MD"
 #define TAB_WIDTH 4
@@ -50,6 +93,15 @@
 #define COL_STATUS 15
 #define COL_SEL 7      /* selection: yellow, reversed */
 #define COL_HEAD 13    /* outline / prompt accent: light green */
+#define COL_MENU 14    /* menu bar (reversed): light blue */
+#define COL_BAR  7     /* sprite highlight bar: yellow */
+/* MEGA65 start-screen stripe colours */
+#define C_RED 2
+#define C_ORANGE 8
+#define C_YELLOW 7
+#define C_GREEN 5
+#define C_LBLUE 14
+#define C_PURPLE 4
 
 /* ---- sys.s ------------------------------------------------------------ */
 extern const uint8_t font_data[1024];
@@ -91,6 +143,7 @@ void undo_group(void);           /* the next recorded op starts a new step */
 void undo_break(void);           /* stop typing coalescing */
 uint8_t edit_insert(uint32_t pos, uint32_t src, uint32_t len);
 uint8_t edit_insert_char(uint8_t c);
+uint8_t edit_insert_char_join(uint8_t c);
 void edit_delete(uint32_t pos, uint32_t len);
 uint8_t undo_do(void);
 uint8_t redo_do(void);
@@ -111,6 +164,10 @@ char *put_str(char *d, const char *s);
 char *put_u32(char *d, uint32_t v);
 char *put_hex(char *d, uint8_t v);
 
+void spr_setup(void);
+void spr_bar(uint8_t x, uint8_t y, uint8_t w);   /* w = 0 hides it */
+void spr_pointer(uint16_t x, uint16_t y, uint8_t on);
+
 /* ---- keys ---------------------------------------------------------------*/
 uint8_t get_key(void);
 uint8_t wait_key(void);
@@ -123,7 +180,21 @@ void sd_save(void);
 void sd_load(void);
 void after_load(void);           /* editor.c: reset view/undo after a load */
 
+/* ---- menu.c / mouse --------------------------------------------------- */
+extern uint16_t mouse_x, mouse_y;
+extern uint8_t mouse_on;
+uint8_t mouse_poll(void);        /* 1 = left button newly pressed */
+uint8_t menu_run(uint8_t m, uint8_t by_mouse); /* returns a key / command or 0 */
+uint8_t menu_at(uint8_t col);    /* menu index under a menu-bar column, 0xFF none */
+void menu_bar_draw(void);
+
+/* ---- format.c / preview.c ------------------------------------------------- */
+void format_cmd(uint8_t c);
+void preview(void);
+
 /* ---- editor.c ------------------------------------------------------------ */
 extern uint32_t top;
 extern uint32_t mark;
+void set_columns(uint8_t c);
+void editor_refresh(void);       /* full redraw of the editor screen */
 #endif

@@ -145,6 +145,7 @@ void buf_read(uint32_t pos, uint8_t *dst, uint16_t n)
 {
     uint32_t L = text_len();
     uint16_t a;
+    if (!n) return; /* a DMA count of 0 would copy 64 KB */
     if (pos >= L) { memset(dst, 0, n); return; }
     if (pos + n > L) {
         memset(dst + (uint16_t)(L - pos), 0, (uint16_t)(pos + n - L));
