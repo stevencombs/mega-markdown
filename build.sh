@@ -19,9 +19,9 @@ if [ ! -f "$TC/mega65-libc-install/lib/libmega65libc.a" ]; then
   cmake --build "$TC/mega65-libc/build" --target mega65libc -j4 >/dev/null
   cmake --install "$TC/mega65-libc/build" >/dev/null
 fi
-"$TC/llvm-mos/bin/mos-mega65-clang" -Os -Wall -Wextra \
+"$TC/llvm-mos/bin/mos-mega65-clang" -Oz -flto -Wall -Wextra \
   -I "$TC/mega65-libc-install/include" \
-  -o build/mega-markdown.prg src/main.c src/font.c src/sys.s \
+  -o build/mega-markdown.prg src/editor.c src/buffer.c src/undo.c src/video.c src/io.c src/font.c src/sys.s \
   -T "$PWD/ld/link.ld" -L "$TC/llvm-mos/mos-platform/mega65/lib" -L "$TC/mega65-libc-install/lib" -lmega65libc
 ls -l build/mega-markdown.prg
 # D81 (needs Python 3 and the "d64" package: pip install d64)
