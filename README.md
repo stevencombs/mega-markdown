@@ -1,11 +1,16 @@
-# MEGA#Markdown v1.01
+# MEGA#Markdown v1.02
 
 **MEGA#Markdown** is a native long-form Markdown editor for the MEGA65, published by retroCombs Media, LLC. Write in 40 or 80 columns with soft word wrap, drop-down menus, a 1351 mouse, live counts, a styled Preview, four themes, autosave with crash recovery, and a file browser for both the floppy (D81) and the SD card. It all comes in **one single `.prg`**, so it fits in a MEGA65 Freezer slot.
 
+## New in v1.02
+
+- **MEGA+LEFT / MEGA+RIGHT** jump a word back / forward; **MEGA+UP / MEGA+DOWN** jump to the top / bottom of the document. (They were CTRL+cursor keys in v1.01; CTRL+cursor keys no longer jump.)
+- **The file selector is a window** like Preferences: File > Open... / Save as... show the floppy or SD card list in a framed window over your text, with the `[.md only: On/Off]` header and the key hint inside it. ESC (or picking a file) puts the editor back.
+- **Line numbers** (Prefs > Preferences..., Line numbers: Off / On, Off by default, saved in `MM.CFG`): a 5-column gutter on the left with the line number on the first row of each line and a blank gutter on wrapped rows, so Go to line (CTRL+G) is easy to aim. Text wraps at 75 columns (35 in 40-column mode) while it is on.
+
 ## New in v1.01
 
-- **CTRL+LEFT / CTRL+RIGHT** jump a word back / forward; **CTRL+UP / CTRL+DOWN** jump to the top / bottom of the document.
-- **`.md only` filter** in the File Open / Save as browser: press **M** to show only `.md` files (floppy and SD card).
+- **`.md only` filter** in the File Open / Save as selector: press **M** to show only `.md` files (floppy and SD card).
 - A new single-colour **MEGA key glyph** next to MEGA shortcuts in the menus.
 - **Preferences is a window** over the editor or the preview (press **P** in the preview). Theme changes show live behind it.
 - **SID sounds are On** by default. The About page shows **retroCombs.com**.
@@ -17,20 +22,14 @@
 - **Format menu:** headings 1-3, bold, italic, inline code, code block, bullet and numbered lists, block quote, link, image. Each one wraps a selection or inserts a template.
 - **Preview (CTRL+U):** headings in rainbow colours with rules, bold, italic, code, links, nested lists, block quotes, fenced code, image placeholders and rules, in 40 or 80 columns.
 - **Loading screen:** balanced MEGA65 rainbow strips on both sides of the title (it can be turned off in Prefs).
-- **Preferences** (a framed window over the editor or the preview, with live theme changes): 4 editor themes (Classic MEGA65 Blue is the default, then Dark Charcoal, Retro Amber and Retro Green), a preview theme you pick separately, LF or CRLF line endings, autosave on or off with an interval (5 minutes by default), SID sounds (On by default), the loading screen, and an On/Off switch for each status bar item. They're saved as `MM.CFG` on the floppy.
+- **Preferences** (a framed window over the editor or the preview, with live theme changes): 4 editor themes (Classic MEGA65 Blue is the default, then Dark Charcoal, Retro Amber and Retro Green), a preview theme you pick separately, LF or CRLF line endings, autosave on or off with an interval (5 minutes by default), SID sounds (On by default), the loading screen, an On/Off switch for each status bar item, and Line numbers (Off by default). They're saved as `MM.CFG` on the floppy.
 - **Status bar:** file name and unsaved `*`, line and column, word and character counts, autosave indicator, and the date and clock from the MEGA65 real-time clock.
-- **Files:** File > New / Open... / Save / Save as..., a browser for the floppy directory and the SD card that highlights `.md` files (press M for `.md` files only), and a Save / Discard / Cancel prompt before unsaved text is lost (New, Open, Quit).
+- **Files:** File > New / Open... / Save / Save as..., a selector window for the floppy directory and the SD card that highlights `.md` files (press M for `.md` files only), and a Save / Discard / Cancel prompt before unsaved text is lost (New, Open, Quit).
 - **Autosave and recovery:** unsaved text is copied to Attic RAM at the interval you set. After a crash and a reset, the next start offers to bring it back.
 
 ## Screenshots (Xemu, MEGA65 ROM)
 
 ![Loading screen, 80 columns](docs/images/v1-01-loading-screen-80col.svg)
-
-![Preferences window over the editor (v1.01)](docs/images/v101-01-prefs-window-over-editor.svg)
-
-![Preferences window over the preview (v1.01)](docs/images/v101-07-prefs-window-over-preview.svg)
-
-![File Open with .md only on (v1.01)](docs/images/v101-06-file-open-md-only-floppy.svg)
 
 ![File browser, floppy](docs/images/v1-07-file-browser-floppy.svg)
 
@@ -75,8 +74,8 @@ The MEGA65 Hyppo DOS can't create SD files or make them longer. To save on the S
 | Action | Keys |
 |---|---|
 | Menus | CTRL+P / MEGA+P, or click the menu bar |
-| Word back / forward | CTRL+LEFT / CTRL+RIGHT |
-| Top / bottom of the document | CTRL+UP / CTRL+DOWN (also CLR = top) |
+| Word back / forward | MEGA+LEFT / MEGA+RIGHT |
+| Top / bottom of the document | MEGA+UP / MEGA+DOWN (also CLR = top) |
 | Help / About | CTRL+A / F1, Help > About |
 | 80/40 columns | CAPS LOCK (down = 80), CTRL+W / MEGA+4 / F7 |
 | Preview | CTRL+U / MEGA+U (P there = Preferences window) |
@@ -93,7 +92,7 @@ The full guide is the [User's Manual](docs/USER-MANUAL.md).
 
 ## Build
 
-`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 52,745 bytes, `$2001-$EE07`; the overlay store inside it is compressed and unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
+`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 53,261 bytes, `$2001-$F00B`; the overlay store inside it is compressed and unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
 
 ## Roadmap
 

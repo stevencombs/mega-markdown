@@ -1,7 +1,7 @@
-# MEGA#Markdown v1.01: User's Manual
+# MEGA#Markdown v1.02: User's Manual
 
 ```
-    **** MEGA#MARKDOWN V1.01 ****
+    **** MEGA#MARKDOWN V1.02 ****
  PUBLISHED BY RETROCOMBS MEDIA, LLC
   64K WORDS OF IDEAS FREE. READY.
 ```
@@ -36,7 +36,7 @@ The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yello
  # My first note                                                <- your text
  * shopping                                                       (rows 1-23)
  * more shopping_
- MEGA#Markdown 1.01 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+ MEGA#Markdown 1.02 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
 ```
 
 The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
@@ -52,7 +52,8 @@ Like the C128 core, **CAPS LOCK** picks the width: key down is 80 columns, key u
 - Type away. Lines wrap at whole words; only a word wider than the screen is split.
 - **RETURN** starts a new line. **DEL** deletes to the left, **INST** deletes to the right, and **TAB** inserts 4 spaces.
 - **Cursor keys** move, **HOME** goes to the start of the line, and **CLR** (SHIFT+HOME) jumps to the top.
-- **CTRL+RIGHT** jumps to the start of the next word and **CTRL+LEFT** back to the start of the word (spaces, punctuation and line ends are skipped). **CTRL+DOWN** jumps to the end of the document and **CTRL+UP** to the top.
+- **MEGA+RIGHT** jumps to the start of the next word and **MEGA+LEFT** back to the start of the word (spaces, punctuation and line ends are skipped). **MEGA+DOWN** jumps to the end of the document and **MEGA+UP** to the top. (v1.01 used CTRL with the cursor keys; since v1.02 it is MEGA.)
+- **Line numbers.** Turn on Prefs > Preferences..., **Line numbers** to see a 5-column gutter on the left: each line shows its number on its first row, and rows that are wrapped parts of the same line have a blank gutter. With the numbers on, text wraps at 75 columns (35 in 40 columns). Handy with **CTRL+G** (go to line).
 - **Lists continue by themselves.** Start a line with `* `, `- `, `+ ` or `1. ` and press RETURN: the next marker appears (`2. ` follows `1. `). Press RETURN on an empty marker to end the list.
 
 ### 2.1 Selecting, copying and pasting
@@ -99,7 +100,7 @@ With the mouse, click a menu title, then an item. Click in the text to move the 
 
 **CTRL+U** shows your document the way it will look: headings in rainbow colours (no `#`) with rules under them, **bold**, *italic*, `code`, links (underlined, with the URL hidden), bullets and nested lists, quotes with purple bars, fenced code blocks, `[IMG: ...]` placeholders and horizontal rules.
 
-UP/DOWN scroll a row, LEFT/RIGHT scroll a page, HOME (or CTRL+UP) goes to the top, CLR (or CTRL+DOWN) goes to the end, CTRL+W switches 40/80, **P** (or CTRL+P) opens the Preferences window over the preview, and ESC goes back to editing. Preview has its own theme (see Chapter 5).
+UP/DOWN scroll a row, LEFT/RIGHT scroll a page, HOME (or MEGA+UP) goes to the top, CLR (or MEGA+DOWN) goes to the end, MEGA+LEFT/RIGHT page up / down, CTRL+W switches 40/80, **P** (or CTRL+P) opens the Preferences window over the preview, and ESC goes back to editing. Preview has its own theme (see Chapter 5).
 
 ---
 
@@ -117,6 +118,7 @@ Choose **Prefs > Preferences...** (or press **P** in the preview). Preferences o
 | SID sounds | On, Off (menu click, typing tick, save chime) | On |
 | Loading screen | On, Off | On |
 | Status: date / clock / counts / line/col / filename / autosave | On, Off each | all On |
+| Line numbers | On, Off (5-column gutter on the left, live behind the window) | Off |
 | Save preferences (MM.CFG, floppy) | press RETURN | - |
 
 **Themes.** Classic MEGA65 Blue is the MEGA65 start screen: blue background, white text and the rainbow stripes. Dark Charcoal is easy on the eyes late at night. Retro Amber and Retro Green bring back the glow of a 1980s monochrome monitor. **Prefs > Next theme** cycles through them without opening the dialog.
@@ -131,11 +133,11 @@ Choose **Prefs > Preferences...** (or press **P** in the preview). Preferences o
 
 ### 6.1 Open, Save, Save as, New
 
-- **File > Open...**: press F for the floppy or S for the SD card. A list of files appears with `.md` files highlighted. Choose one with UP/DOWN and RETURN. Press **M** to show only `.md` files (the header shows `[.md only: On]`); press M again for all files. The setting stays until you quit.
+- **File > Open...**: press F for the floppy or S for the SD card. The file list opens in a framed window over your text (like Preferences), with the drive and the `[.md only: On/Off]` setting at the top, `.md` files highlighted, and the keys at the bottom of the window. Your text stays visible around it, and it comes back as it was when you press ESC or pick a file. Choose one with UP/DOWN and RETURN. Press **M** to show only `.md` files (the header shows `[.md only: On]`); press M again for all files. The setting stays until you quit.
 - **File > Save**: saves to the file and drive you last used.
 - **File > Save as...**: pick a drive, then a file to overwrite. On the floppy, press **N** to type a new name.
 - **File > New**: starts an empty `UNTITLED.MD`.
-- Shortcuts that skip the browser: CTRL+D / CTRL+L (floppy save/load) and CTRL+B / CTRL+R (SD save/load).
+- Shortcuts that skip the file window: CTRL+D / CTRL+L (floppy save/load) and CTRL+B / CTRL+R (SD save/load).
 
 ### 6.2 Unsaved changes
 
