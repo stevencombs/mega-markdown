@@ -19,6 +19,23 @@ python3 tests/xemu/stage1_test.py build/mega-markdown.prg build/mega-markdown.pr
 `poc_fix_test.py` covers the two PoC v0.1 fixes (40-column left edge and the
 line counter).
 
+## v1.01 suite
+
+```sh
+# sd.img = 64 KB NOTES.MD in root (the test adds README.TXT with mcopy);
+# data.d81 = a copy of build/mega-markdown.d81
+python3 tests/xemu/v101_test.py build/mega-markdown.prg build/mega-markdown.prg.elf \
+    out/ sd.img data.d81
+```
+
+`v101_test.py` checks the six v1.01 changes: CTRL+LEFT/RIGHT word jumps and
+CTRL+UP/DOWN document jumps (word starts and `gs` read back), the `.md only`
+filter (M) on floppy and SD, the MEGA-key glyph bytes in the font and in the
+menus, the About page (`retroCombs.com`, `1.01`), SID sounds On by default,
+and the Preferences window over the editor and the preview (frame cells,
+the text around it, live theme colours, screen restored on ESC, 40 columns).
+Run `v1_full_test.py`, `stage1_test.py` and `stage2_test.py` as well.
+
 ## v1.0 suite
 
 ```sh

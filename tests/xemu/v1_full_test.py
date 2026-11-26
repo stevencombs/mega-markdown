@@ -1,4 +1,4 @@
-"""MEGA#Markdown v1.0 Stage 3 end-to-end test in Xemu: loading screen
+"""MEGA#Markdown v1.0/v1.01 Stage 3 end-to-end test in Xemu: loading screen
 (80-column balanced rainbow strips, start-up and Help > About), Preferences
 (4 editor themes, preview themes, status bar toggles, line endings, SID
 sounds, autosave interval, MM.CFG save + load at start-up), RTC date and
@@ -24,6 +24,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
+TITLE = "MEGA#Markdown v1.01"
 results = []
 P_THEME, P_PTHEME, P_CRLF, P_AS, P_ASMIN, P_SOUND, P_SPLASH = 1, 2, 3, 4, 5, 6, 7
 P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI = 8, 9, 10, 11, 12, 13
@@ -113,7 +114,7 @@ def rtc():
 
 
 x.start()
-check("v1.0 starts (menu bar + status bar)", "File" in x.screen()[0] and x.status().strip() != "", x.status().strip())
+check("v1.01 starts (menu bar + status bar)", "File" in x.screen()[0] and x.status().strip() != "", x.status().strip())
 for _ in range(3):  # a key right after start-up can be missed: retry
     x.key("ctrl+w"); settle(1.5)
     if x.cols() == 80:
@@ -123,15 +124,15 @@ check("80 columns for the loading-screen check", x.cols() == 80)
 # ------------------------------------------------------------------ loading screen (Help > About)
 menu(5, 1); settle(1.2)
 rows = x.screen()
-ty = find_row("MEGA#Markdown v1.0", rows)
-check("loading screen title 'MEGA#Markdown v1.0'", ty == 8, "row %d" % ty)
+ty = find_row(TITLE, rows)
+check("loading screen title '%s'" % TITLE, ty == 8, "row %d" % ty)
 check("'Published by retroCombs Media, LLC'", find_row("Published by retroCombs Media, LLC", rows) > 0)
 check("'Copyright (C) 2027 retroCombs Media, LLC - MIT License'", find_row("Copyright (C) 2027 retroCombs Media, LLC - MIT License", rows) > 0)
 check("'Press any key...' prompt", find_row("Press any key...", rows) > 0)
 r8 = raw(8)
 c8 = x.colours(8)
 blocks = [i for i in range(80) if r8[i] == 0x09]
-tx = rows[8].index("MEGA#Markdown v1.0")
+tx = rows[8].index(TITLE)
 left = [i for i in blocks if i < tx]
 right = [i for i in blocks if i > tx]
 lc = [c8[i] & 15 for i in left]
@@ -140,7 +141,7 @@ rainbow = [2, 8, 7, 5, 14, 4]
 check("left strip: red orange yellow green light blue purple (4 wide each)", lc == sum([[c] * 4 for c in rainbow], []), lc)
 check("right strip mirrors the left (balanced)", rc == lc[::-1], rc)
 gap_l = tx - (max(left) + 1)
-gap_r = min(right) - (tx + 18)
+gap_r = min(right) - (tx + len(TITLE))
 check("strips balanced around the title (same gap and width)", gap_l == gap_r and len(left) == len(right), "gaps %d/%d" % (gap_l, gap_r))
 check("strips on 3 rows (7-9)", all(raw(y).count(0x09) == 48 for y in (7, 8, 9)))
 x.shot(os.path.join(OUT, "v1-01-loading-screen-80col.png"))
@@ -169,10 +170,10 @@ rows = x.screen()
 check("Preferences screen lists every setting", all(find_row(t, rows) > 0 for t in (
     "Editor theme", "Preview theme", "Line endings", "Autosave", "Autosave every", "SID sounds",
     "Loading screen", "Status: date", "Status: clock", "Status: counts", "Status: line/col",
-    "Status: file name", "Status: autosave", "Save preferences")))
-check("defaults: Classic MEGA65 Blue, LF, autosave On 5 min, sounds Off, loading screen On",
+    "Status: filename", "Status: autosave", "Save preferences")))
+check("defaults: Classic MEGA65 Blue, LF, autosave On 5 min, sounds On (v1.01), loading screen On",
       "Classic MEGA65 Blue" in rows[find_row("Editor theme", rows)] and "LF" in rows[find_row("Line endings", rows)]
-      and "5 min" in rows[find_row("Autosave every", rows)] and "Off" in rows[find_row("SID sounds", rows)]
+      and "5 min" in rows[find_row("Autosave every", rows)] and "On" in rows[find_row("SID sounds", rows)]
       and "On" in rows[find_row("Loading screen", rows)])
 x.shot(os.path.join(OUT, "v1-03-preferences.png"))
 x.key("Escape"); settle(1)
@@ -221,18 +222,20 @@ for item, off, gone, name in toggles:
 # ------------------------------------------------------------------ SID sounds
 # SID registers are write-only (Xemu reads them back as $FF), so sound()
 # counts the sounds it plays in snd_n.
-n0 = u8("snd_n")
-x.type("qq"); settle(0.5)
-check("sounds Off: silent while typing (no SID writes)", u8("snd_n") == n0, "snd_n %d -> %d" % (n0, u8("snd_n")))
-prefs_change(5, 1)
-check("SID sounds On in Prefs", u8("prefs", P_SOUND) == 1)
+# v1.01: sounds are On by default
+check("SID sounds On by default", u8("prefs", P_SOUND) == 1)
 n1 = u8("snd_n")
 x.type("www"); settle(0.5)
 check("sounds On: a typing tick per key on SID 1", (u8("snd_n") - n1) & 255 == 3, "snd_n %d -> %d" % (n1, u8("snd_n")))
+prefs_change(5, 1)
+check("SID sounds Off in Prefs", u8("prefs", P_SOUND) == 0)
+n0 = u8("snd_n")
+x.type("qq"); settle(0.5)
+check("sounds Off: silent while typing (no SID writes)", u8("snd_n") == n0, "snd_n %d -> %d" % (n0, u8("snd_n")))
 ok, info = pc_ok()
 check("still running after the sounds", ok and "File" in x.screen()[0], info)
 prefs_change(5, 1)
-check("SID sounds Off again", u8("prefs", P_SOUND) == 0)
+check("SID sounds On again", u8("prefs", P_SOUND) == 1)
 
 # ------------------------------------------------------------------ New + unsaved prompt
 menu(0, 0)
@@ -331,7 +334,9 @@ if not st.strip():
         print("DEBUG reconnect failed", e)
     subprocess.run("grep -v HDOS /tmp/mm-xemu.log | tail -8", shell=True)
     st = x.status()
-check("Save preferences writes MM.CFG to floppy", "00," in st or "SAVED" in st, "%r poll=%s" % (st.strip(), x.proc.poll()))
+# v1.01: the result shows on the Preferences window's hint row
+scr = "".join(x.screen())
+check("Save preferences writes MM.CFG to floppy (message in the Prefs window)", "SAVED (MM.CFG)" in scr or "00," in scr, "%r poll=%s" % (st.strip(), x.proc.poll()))
 x.key("space"); settle(0.5)
 x.key("Escape"); settle(1)
 
@@ -375,7 +380,7 @@ while time.time() - t0 < 25:
         break
     time.sleep(0.3)
 rows = x.screen()
-check("start-up loading screen after DLOAD + RUN", seen and find_row("MEGA#Markdown v1.0", rows) > 0 and find_row("Published by retroCombs Media, LLC", rows) > 0)
+check("start-up loading screen after DLOAD + RUN", seen and find_row(TITLE, rows) > 0 and find_row("Published by retroCombs Media, LLC", rows) > 0)
 x.shot(os.path.join(OUT, "v1-10-startup-loading-screen-40col.png"))
 x.key("space"); settle(2)
 st = x.status()
@@ -385,11 +390,28 @@ x.key("y"); settle(1.5)
 check("recovered text matches the autosave", doc() == as_doc and u8("dirty") == 1, repr(doc()[:40]))
 check("MM.CFG loaded at start-up (Retro Amber, 1 min)", u8("prefs", P_THEME) == 2 and u8("prefs", P_ASMIN) == 1 and vic(0x21) & 15 == 0)
 prg = open(PRG, "rb").read()
-end = sym["__store_end"]
-mem = x.peek(0xD000, end - 0xD000)
-check("store $D000-$%04X loaded intact by DLOAD (under I/O and KERNAL)" % (end - 1), mem == prg[2 + 0xD000 - 0x2001: 2 + end - 0x2001])
+end = sym["__store_end"]          # end of the unpacked store image
+zend = 0x2001 + len(prg) - 2      # end of the compressed store in the PRG
+mem = x.peek(0xD000, zend - 0xD000)
+check("compressed store $D000-$%04X loaded intact by DLOAD (under I/O and KERNAL)" % (zend - 1), mem == prg[2 + 0xD000 - 0x2001:])
+
+
+def unpack(z, size):  # tools/packstore.py stream format
+    o, s_ = bytearray(), 0
+    while len(o) < size:
+        c = z[s_]; s_ += 1
+        if c < 0x80:
+            o += z[s_:s_ + c + 1]; s_ += c + 1
+        else:
+            off = z[s_] | z[s_ + 1] << 8; s_ += 2
+            for _ in range((c & 0x7F) + 4):
+                o.append(o[-off])
+    return bytes(o)
+
+
+img = unpack(prg[2 + 0xB800 - 0x2001 + 3:], end - 0xB800)
 bank1 = x.peek(0x12000, end - 0xB800)
-check("store copied to bank 1 ($12000)", bank1 == prg[2 + 0xB800 - 0x2001: 2 + end - 0x2001])
+check("store unpacked to bank 1 ($12000-$%05X)" % (0x12000 + end - 0xB800 - 1), bank1 == img)
 x.key("ctrl+u"); settle(1.5)
 check("Preview overlay works after DLOAD", "Autosave me please." in "".join(x.screen()))
 x.key("Escape"); settle(1)
