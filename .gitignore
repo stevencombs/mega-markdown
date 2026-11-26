@@ -6,11 +6,25 @@ build/
 *.prg
 *.d81
 
+# ROM images: never commit (copyrighted / private)
+*.rom
+*.ROM
+*.bin
+*.BIN
+
+# Test disk images
+*.img
+
 # Toolchain downloads
 /toolchain/
+/toolchain
 /llvm-mos/
 
 # Editor and OS cruft
 .DS_Store
 *.swp
 *~
+
+# Python
+__pycache__/
+*.pyc
