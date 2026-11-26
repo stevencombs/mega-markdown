@@ -28,7 +28,8 @@ class Xemu:
         self.sock = None
 
     def start(self, wait_ready=True):
-        sh("pkill -9 -f xemu-xmega65; sleep 1")
+        if not os.environ.get("MM_NOKILL"):
+            sh("pkill -9 -f xemu-xmega65; sleep 1")
         self.port = random.randint(20000, 40000)
         args = ["xemu-xmega65", "-besure", "-fastboot", "-sdimg", self.sdimg,
                 "-rom", self.rom, "-uartmon", ":%d" % self.port]
@@ -176,4 +177,10 @@ class Xemu:
             self.sock.close()
         except Exception:
             pass
-        sh("pkill -f xemu-xmega65")
+        try:
+            self.proc.kill()
+            self.proc.wait(5)
+        except Exception:
+            pass
+        if not os.environ.get("MM_NOKILL"):
+            sh("pkill -f xemu-xmega65")

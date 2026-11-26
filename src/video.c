@@ -197,11 +197,12 @@ void video_init(void)
     POKE(0x00, 65); /* 40 MHz */
     uint16_t i;
     /* Glyphs 0-127 from the program, 128-255 the same shapes inverted. */
-    lcopy((uint32_t)font_data, FONT_ADDR, 1024);
+    lcopy(STORE_PHYS(font_data), FONT_ADDR, 1024);
     for (i = 0; i < 1024; i += 256) {
         uint8_t j = 0;
+        lcopy(FONT_ADDR + i, (uint32_t)scratch, 256);
         do {
-            scratch[j] = (uint8_t)~font_data[i + j];
+            scratch[j] = (uint8_t)~scratch[j];
             j++;
         } while (j);
         lcopy((uint32_t)scratch, FONT_ADDR + 1024 + i, 256);

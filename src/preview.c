@@ -6,7 +6,6 @@
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
-HI_CODE
 
 /* Preview colours (C64/MEGA65 palette) on the classic blue background.
  * With the VIC-III attribute mode on (ATTR, $D031 bit 5, set in set_mode),
@@ -333,7 +332,7 @@ static uint8_t scroll_up(void)
     return 1;
 }
 
-void preview(void)
+__attribute__((noinline)) void preview_ov(void)
 {
     uint32_t p;
     uint8_t k, i, caps = PEEK(0xD611) & 0x40;
