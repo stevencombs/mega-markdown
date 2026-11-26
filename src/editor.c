@@ -152,6 +152,7 @@ static void sel_range(uint32_t *a, uint32_t *b)
 /* Returns 0 if it stopped early because a key arrived (the hardware typing
  * queue holds only a few keys, so keys come first; the main loop redraws
  * again once the queue is empty). */
+static uint8_t full_redraw;
 static uint8_t redraw(void)
 {
     uint32_t r, L = text_len(), p, n, lim, s0, s1;
@@ -161,8 +162,8 @@ static uint8_t redraw(void)
     sel_range(&s0, &s1);
     r = top;
     for (y = 0; y < TEXT_ROWS; y++) {
-        if (PEEK(0xD610)) return 0;
-        d = SCREEN + (uint16_t)y * cols;
+        if (!full_redraw && PEEK(0xD610)) return 0;
+        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
         i = 0;
         a = b = 0;
         if (r != END_POS) {
@@ -184,11 +185,19 @@ static uint8_t redraw(void)
             r = n;
         }
         while (i < cols) d[i++] = ' ';
-        row_colour(y, COL_TEXT);
-        if (b) lfill(COLRAM + (uint32_t)y * cols + a, COL_SEL, b - a);
+        row_colour(y + TEXT_TOP, COL_TEXT);
+        if (b > a) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + a, COL_SEL, b - a);
     }
+    menu_bar_draw();
     draw_status();
     return 1;
+}
+
+void editor_refresh(void)
+{
+    full_redraw = 1;
+    redraw();
+    full_redraw = 0;
 }
 
 /* ---- Bottom-bar prompt ------------------------------------------------- */
@@ -230,9 +239,11 @@ static void delete_selection(void)
 
 static void type_char(uint8_t c)
 {
-    if (mark != NO_MARK) {
+    if (mark != NO_MARK) {          /* typing replaces the selection: one undo step */
         undo_group();
         delete_selection();
+        edit_insert_char_join(c);
+        return;
     }
     edit_insert_char(c);
 }
@@ -476,6 +487,8 @@ static void do_replace(void)
     put_str(m, cnt == 1 ? " MATCH" : " MATCHES")[0] = 0;
 }
 
+/* The go-to, outline and help code runs from $A000+ (see mm.h HI_CODE). */
+HI_CODE
 /* ---- Go to line --------------------------------------------------------------- */
 static void do_goto(void)
 {
@@ -536,12 +549,12 @@ static void do_outline(void)
     for (;;) {
         if (sel < first) first = sel;
         if (sel >= first + TEXT_ROWS - 1) first = (uint8_t)(sel - (TEXT_ROWS - 2));
-        clear_rows(0, TEXT_ROWS);
-        draw_text_at(1, 0, "HEADING OUTLINE", 0);
-        row_colour(0, COL_HEAD);
+        clear_rows(TEXT_TOP, STATUS_ROW);
+        draw_text_at(1, TEXT_TOP, "HEADING OUTLINE", 0);
+        row_colour(TEXT_TOP, COL_HEAD);
         for (y = 1; y < TEXT_ROWS && first + y - 1 < n; y++) {
             i = (uint8_t)(first + y - 1);
-            d = SCREEN + (uint16_t)y * cols;
+            d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
             head_get(i);
             x = (uint8_t)(1 + (hl - 1) * 2);
             p = hp;
@@ -567,68 +580,91 @@ static void do_outline(void)
 }
 
 /* ---- Help -------------------------------------------------------------------- */
-static const char *const help1[] = {
-    "MEGA#Markdown " MM_VERSION,
-    "(c) 2027 retroCombs Media, LLC  MIT",
-    "Built with AI help. paypal.me/stevencombs",
-    "",
-    "CAPS LOCK down=80 col, up=40 col",
-    "CTRL+W / MEGA+4 / F7  switch 80/40",
-    "CTRL+A / F1  this help (2 pages)",
-    "CTRL+D / F3  save floppy (unit 8)",
-    "CTRL+L / F4  load floppy (unit 8)",
-    "CTRL+B / F5  save SD   CTRL+R / F6 load",
-    "ESC / CTRL+Q  quit (twice if unsaved)",
-    "",
-    "CTRL+Z / MEGA+Z  undo (20 steps)",
-    "CTRL+Y / MEGA+Y  redo",
-    "CTRL+K / MEGA+K  mark: start selection",
-    "  (move the cursor; ESC clears it)",
-    "CTRL+C / MEGA+C  copy (no mark: line)",
-    "CTRL+X / MEGA+X  cut  (no mark: line)",
-    "CTRL+V / MEGA+V  paste",
-    "",
-    "Any key: next page",
-    0};
-static const char *const help2[] = {
-    "CTRL+F / MEGA+F  find (any case)",
-    "CTRL+N / MEGA+N  find next",
-    "CTRL+E / MEGA+E  replace: Y/N/A/ESC",
-    "CTRL+G / MEGA+G  go to line ($=end)",
-    "CTRL+O / MEGA+O  heading outline",
-    "",
-    "Cursor keys move   HOME line start",
-    "CLR (SHIFT+HOME)  top of document",
-    "DEL backspace   INST delete right",
-    "RETURN new line   TAB 4 spaces",
-    "* - + or 1. list: RETURN adds the",
-    "  next marker; RETURN on an empty",
-    "  marker ends the list",
-    "",
-    "File: NOTES.MD (SD: make it 64KB)",
-    "Status: line:col, words, chars",
-    "",
-    "Any key: back to the text",
-    0};
+/* Help pages: one string, lines end in \n, pages end in \f. Kept in the
+ * $A000+ region with the code that shows it. */
+__attribute__((section(".hirodata.help"))) static const char help_text[] =
+    "MEGA#Markdown " MM_VERSION "   HELP 1/2" "\n"
+    "(c) 2027 retroCombs Media, LLC  MIT" "\n"
+    "" "\n"
+    "CTRL+P / MEGA+P  menus (or click bar)" "\n"
+    "  LEFT/RIGHT menu  UP/DOWN item" "\n"
+    "  RETURN choose    ESC close" "\n"
+    "CTRL+U / MEGA+U  preview (ESC back)" "\n"
+    "CAPS LOCK down=80 col, up=40 col" "\n"
+    "CTRL+W / MEGA+W / F7  switch 80/40" "\n"
+    "CTRL+A / MEGA+A / F1  this help" "\n"
+    "CTRL+D / MEGA+D / F3  save floppy" "\n"
+    "CTRL+L / MEGA+L / F4  load floppy" "\n"
+    "CTRL+B / F5  save SD (NOTES.MD 64KB)" "\n"
+    "CTRL+R / MEGA+R / F6  load SD" "\n"
+    "ESC / CTRL+Q / MEGA+Q  quit" "\n"
+    "  (press twice if unsaved)" "\n"
+    "MEGA+B bold    MEGA+I italic" "\n"
+    "Format menu: headings, lists, quote," "\n"
+    "  code, link, image; wraps a selection" "\n"
+    "" "\n"
+    "Any key: next page" "\n"
+    "\f"
+    "CTRL+Z / MEGA+Z  undo (20 steps)" "\n"
+    "CTRL+Y / MEGA+Y  redo" "\n"
+    "CTRL+K / MEGA+K  mark: start selection" "\n"
+    "CTRL+C / MEGA+C  copy (no mark: line)" "\n"
+    "CTRL+X / MEGA+X  cut  (no mark: line)" "\n"
+    "CTRL+V / MEGA+V  paste" "\n"
+    "CTRL+F / MEGA+F  find (any case)" "\n"
+    "CTRL+N / MEGA+N  find next" "\n"
+    "CTRL+E / MEGA+E  replace: Y/N/A/ESC" "\n"
+    "CTRL+G / MEGA+G  go to line ($=end)" "\n"
+    "CTRL+O / MEGA+O  heading outline" "\n"
+    "" "\n"
+    "Cursor keys move   HOME line start" "\n"
+    "CLR (SHIFT+HOME)  top of document" "\n"
+    "DEL backspace   INST delete right" "\n"
+    "RETURN new line   TAB 4 spaces" "\n"
+    "* - + or 1. lists continue on RETURN;" "\n"
+    "  RETURN on an empty marker ends it" "\n"
+    "1351 mouse: click the menus, items," "\n"
+    "  or text to move the cursor" "\n"
+    "" "\n"
+    "Any key: back to the text" "\n"
+    "\f";
+__attribute__((section(".hirodata.help"))) static const char about_text[] =
+    "MEGA#Markdown " MM_VERSION "\n"
+    "\n"
+    "A Markdown editor for the MEGA65.\n"
+    "(c) 2027 retroCombs Media, LLC  MIT\n"
+    "Built with AI help. paypal.me/stevencombs\n"
+    "\n"
+    "Any key: back to the text\n"
+    "\f";
 
-static void show_page(const char *const *t)
+/* Show one page (up to \f) and wait for a key; returns the next page. */
+static const char *show_page(const char *t)
 {
-    uint8_t y;
-    clear_rows(0, TEXT_ROWS);
-    for (y = 0; t[y]; y++) draw_text_at(1, (uint8_t)(y + 1), t[y], 0);
-    row_colour(1, COL_HEAD);
+    uint8_t y = TEXT_TOP, x;
+    uint8_t *d;
+    clear_rows(TEXT_TOP, STATUS_ROW);
+    while (*t && *t != '\f') {
+        d = SCREEN + (uint16_t)y * cols + 1;
+        for (x = 1; *t && *t != '\n' && *t != '\f'; t++)
+            if (x++ < cols) *d++ = (uint8_t)*t;
+        if (*t == '\n') t++;
+        y++;
+    }
+    row_colour(TEXT_TOP, COL_HEAD);
     wait_key();
+    return *t ? t + 1 : t;
 }
 
 static void show_help(void)
 {
     msg[0] = 0;
     draw_status();
-    show_page(help1);
-    show_page(help2);
+    show_page(show_page(help_text));
 }
 
-static void set_columns(uint8_t c)
+#pragma clang section text="" rodata=""
+void set_columns(uint8_t c)
 {
     set_mode(c);
     set_msg(cols == 80 ? "80 COLUMNS" : "40 COLUMNS");
@@ -656,17 +692,112 @@ static void try_quit(void)
     set_msg("UNSAVED! ESC OR CTRL+Q AGAIN TO QUIT");
 }
 
+/* ---- Commands (keys and menu items) ----------------------------------------- */
+static void show_about(void)
+{
+    show_page(about_text);
+}
+
+static void do_key(uint8_t k)
+{
+    uint8_t i;
+    if (k < 32 || k > 126) undo_break();
+    switch (k) {
+    case 0x1D: if (gs < text_len()) gap_to(gs + 1); break;   /* right */
+    case 0x9D: if (gs > 0) gap_to(gs - 1); break;            /* left */
+    case 0x11: cursor_down(); break;                         /* down */
+    case 0x91: cursor_up(); break;                           /* up */
+    case 0x13: gap_to(line_start(gs)); break;                /* HOME */
+    case 0x93: gap_to(0); break;                             /* CLR */
+    case 0x14: backspace(); break;                           /* DEL */
+    case 0x94: delete_forward(); break;                      /* INST */
+    case 0x0D: do_return(); break;                           /* RETURN */
+    case 0x09:                                               /* TAB */
+        undo_group();
+        for (i = 0; i < TAB_WIDTH; i++) insert_bytes(" ");
+        break;
+    case 0xF1: case 0xF2: case 0x01: case 0xC1: show_help(); break;
+    case 0xF7: case 0xF8: case 0x17: case 0x97: case 0xD7:
+        set_columns(cols == 80 ? 40 : 80); break;
+    case 0xF3: case 0x04: case 0xC4: floppy_save(); break;
+    case 0xF4: case 0x0C: case 0xCC: floppy_load(); break;
+    case 0xF5: case 0x02: sd_save(); break;
+    case 0xF6: case 0x12: case 0xD2: sd_load(); break;
+    case 0x1A: case 0xDA:                                    /* undo */
+        mark = NO_MARK;
+        if (!undo_do()) set_msg("NOTHING TO UNDO");
+        break;
+    case 0x19: case 0xD9:                                    /* redo */
+        mark = NO_MARK;
+        if (!redo_do()) set_msg("NOTHING TO REDO");
+        break;
+    case 0x0B: case 0xCB:                                    /* mark */
+        if (mark == NO_MARK) {
+            mark = gs;
+            set_msg("MARK SET: MOVE, THEN CTRL+C/X");
+        } else {
+            mark = NO_MARK;
+        }
+        break;
+    case 0xC3: do_copy(0); break;                            /* copy */
+    case 0x18: case 0xD8: do_copy(1); break;                 /* cut */
+    case 0x16: case 0xD6: do_paste(); break;                 /* paste */
+    case 0x06: case 0xC6: do_find(); break;
+    case 0x0E: case 0xCE: if (find_text[0]) find_next(); else do_find(); break;
+    case 0x05: case 0x08: case 0xC5: case 0xC8: do_replace(); break;
+    case 0x07: case 0xC7: do_goto(); break;
+    case 0x0F: case 0xCF: do_outline(); break;
+    case 0x1B: case 0xD1: try_quit(); break;
+    case 0x10: case 0xD0: k = menu_run(0, 0); if (k) do_key(k); break;
+    case 0x15: case 0xD5: preview(); break;
+    case 0xC2: format_cmd(CMD_BOLD); break;
+    case 0xC9: format_cmd(CMD_ITAL); break;
+    case CMD_PREFS: set_msg("PREFERENCES ARRIVE IN STAGE 3"); break;
+    case CMD_ABOUT: show_about(); break;
+    default:
+        if (k >= CMD_H1 && k <= CMD_IMAGE) format_cmd(k);
+        else if (k >= 32 && k <= 126) type_char(k);
+        break;
+    }
+}
+
+/* Mouse click in the text area: put the cursor under the pointer. */
+static void click_text(uint8_t row, uint8_t col)
+{
+    uint32_t r = top, n, lim;
+    uint8_t y;
+    for (y = TEXT_TOP; y < row; y++) {
+        n = next_row(r);
+        if (n == END_POS) break;
+        r = n;
+    }
+    lim = row_limit(r);
+    mark = NO_MARK;
+    gap_to(r + (col < lim ? col : lim));
+}
+
+static void mouse_click(void)
+{
+    uint8_t row = (uint8_t)(mouse_y >> 3), col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8)), k, m;
+    if (row == 0) {
+        m = menu_at(col);
+        if (m != 0xFF && (k = menu_run(m, 1)) != 0) do_key(k);
+    } else if (row < STATUS_ROW) {
+        click_text(row, col);
+    }
+}
+
 /* ---- Main loop -------------------------------------------------------------- */
 int main(void)
 {
-    uint8_t k, mod, caps_last, caps_now, i, need_redraw = 0;
+    uint8_t k, mod, caps_last, caps_now, need_redraw = 0;
 
     irq_off();
     video_init();
     flush_keys();
     buf_reset();
     undo_clear();
-    set_msg("CTRL+A OR F1 = HELP");
+    set_msg("CTRL+P = MENU, CTRL+A = HELP");
     caps_last = PEEK(0xD611) & 0x40;
     if (!caps_last) set_mode(40);
     redraw();
@@ -682,6 +813,11 @@ int main(void)
 
         k = get_key();
         if (!k) {
+            if (mouse_poll()) {
+                msg[0] = 0;
+                mouse_click();
+                need_redraw = 1;
+            }
             /* Redraw only when the typing queue is empty, so fast typing is
              * not lost; then use idle time for the word count. */
             if (need_redraw) {
@@ -692,6 +828,10 @@ int main(void)
             continue;
         }
         need_redraw = 1;
+        if (mouse_on) {          /* typing hides the mouse pointer */
+            mouse_on = 0;
+            spr_pointer(0, 0, 0);
+        }
         mod = PEEK(0xD611);
         /* Codes shared by a CTRL letter and another key: the CTRL bit in
          * $D611 tells them apart. CTRL+Q = cursor down ($11), CTRL+C =
@@ -709,58 +849,8 @@ int main(void)
          * the key can act only as 40/80. SHIFT still gives capitals. */
         if ((mod & 0x40) && !(mod & 0x03) && k >= 'A' && k <= 'Z') k = (uint8_t)(k + 32);
 
-        if (k < 32 || k > 126) undo_break();
-
-        switch (k) {
-        case 0x1D: if (gs < text_len()) gap_to(gs + 1); break;   /* right */
-        case 0x9D: if (gs > 0) gap_to(gs - 1); break;            /* left */
-        case 0x11: cursor_down(); break;                         /* down */
-        case 0x91: cursor_up(); break;                           /* up */
-        case 0x13: gap_to(line_start(gs)); break;                /* HOME */
-        case 0x93: gap_to(0); break;                             /* CLR */
-        case 0x14: backspace(); break;                           /* DEL */
-        case 0x94: delete_forward(); break;                      /* INST */
-        case 0x0D: do_return(); break;                           /* RETURN */
-        case 0x09:                                               /* TAB */
-            undo_group();
-            for (i = 0; i < TAB_WIDTH; i++) insert_bytes(" ");
-            break;
-        case 0xF1: case 0xF2: case 0x01: show_help(); break;
-        case 0xF7: case 0xF8: case 0x17: case 0x97:
-            set_columns(cols == 80 ? 40 : 80); break;
-        case 0xF3: case 0x04: floppy_save(); break;
-        case 0xF4: case 0x0C: floppy_load(); break;
-        case 0xF5: case 0x02: sd_save(); break;
-        case 0xF6: case 0x12: sd_load(); break;
-        case 0x1A: case 0xDA:                                    /* undo */
-            mark = NO_MARK;
-            if (!undo_do()) set_msg("NOTHING TO UNDO");
-            break;
-        case 0x19: case 0xD9:                                    /* redo */
-            mark = NO_MARK;
-            if (!redo_do()) set_msg("NOTHING TO REDO");
-            break;
-        case 0x0B: case 0xCB:                                    /* mark */
-            if (mark == NO_MARK) {
-                mark = gs;
-                set_msg("MARK SET: MOVE, THEN CTRL+C/X");
-            } else {
-                mark = NO_MARK;
-            }
-            break;
-        case 0xC3: do_copy(0); break;                            /* copy */
-        case 0x18: case 0xD8: do_copy(1); break;                 /* cut */
-        case 0x16: case 0xD6: do_paste(); break;                 /* paste */
-        case 0x06: case 0xC6: do_find(); break;
-        case 0x0E: case 0xCE: if (find_text[0]) find_next(); else do_find(); break;
-        case 0x05: case 0x08: case 0xC5: case 0xC8: do_replace(); break;
-        case 0x07: case 0xC7: do_goto(); break;
-        case 0x0F: case 0xCF: do_outline(); break;
-        case 0x1B: try_quit(); break;
-        default:
-            if (k >= 32 && k <= 126) type_char(k);
-            break;
-        }
+        if (k >= CMD_FIRST && k <= CMD_LAST) continue; /* menu-only codes */
+        do_key(k);
     }
     return 0;
 }

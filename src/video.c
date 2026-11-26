@@ -53,9 +53,9 @@ void set_mode(uint8_t c)
     POKE(0xD02F, 0x53);
     POKE(0xD05D, PEEK(0xD05D) | 0x80); /* hot registers on: let the VIC-IV recalc */
     if (c == 80)
-        POKE(0xD031, (PEEK(0xD031) | 0x80) & 0xF7); /* H640 on, V400 off */
+        POKE(0xD031, (PEEK(0xD031) | 0xA0) & 0xF7); /* H640 on, V400 off, ATTR on */
     else
-        POKE(0xD031, PEEK(0xD031) & 0x77); /* H640 off, V400 off */
+        POKE(0xD031, (PEEK(0xD031) | 0x20) & 0x77); /* H640 off, V400 off, ATTR on */
     wait_frame();
     wait_frame();
     POKE(0xD05D, PEEK(0xD05D) & 0x7F); /* hot registers off, so our pointers stick */
@@ -86,8 +86,110 @@ void set_mode(uint8_t c)
     POKE(0xD06A, (uint8_t)((FONT_ADDR >> 16) & 0xFF));
     POKE(0xD020, COL_BG);
     POKE(0xD021, COL_BG);
-    lfill(COLRAM, COL_TEXT, (size_t)c * TEXT_ROWS);
-    lfill(COLRAM + (uint32_t)c * TEXT_ROWS, COL_STATUS, c);
+    lfill(COLRAM, COL_MENU, c);
+    lfill(COLRAM + c, COL_TEXT, (size_t)c * TEXT_ROWS);
+    lfill(COLRAM + (uint32_t)c * STATUS_ROW, COL_STATUS, c);
+    spr_setup();
+}
+
+/* ---- Sprites: sprite 0 = mouse pointer, 1-3 = menu highlight bar --------
+ * 16-bit sprite pointers (SPRPTR16, $D06E bit 7) with the pointer list at
+ * SPR_PTRS ($D06C-$D06E), so the sprite data can live in bank 5. Sprites
+ * 1-3 are 64 pixels wide (SPRX64EN, $D057) and sit behind the text
+ * (sprite priority $D01B), so the bar shows through around the letters.
+ * Sprite X/Y origin: the text area's top-left pixel is at sprite position
+ * (SPR_X0, SPR_Y0), the VIC-II values; checked in Xemu screenshots. */
+#define SPR_X0 24
+#define SPR_Y0 50
+static uint8_t spr_en, bar_w = 0xFF;
+static const uint8_t arrow[63] = {
+    0xC0, 0, 0, 0xE0, 0, 0, 0xF0, 0, 0, 0xF8, 0, 0, 0xFC, 0, 0, 0xFE, 0, 0,
+    0xFF, 0, 0, 0xFF, 0x80, 0, 0xFC, 0, 0, 0xDC, 0, 0, 0x8E, 0, 0, 0x0E, 0, 0,
+    0x07, 0, 0, 0x07, 0, 0, 0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0};
+
+void spr_setup(void)
+{
+    static uint8_t ptrs[8];
+    uint8_t i;
+    uint16_t v;
+    for (i = 0; i < 4; i++) {
+        v = (uint16_t)((i ? SPR_BAR + (i - 1) * 192UL : SPR_DATA) >> 6);
+        ptrs[i * 2] = (uint8_t)v;
+        ptrs[i * 2 + 1] = (uint8_t)(v >> 8);
+    }
+    lcopy((uint32_t)ptrs, SPR_PTRS, 8);
+    lcopy((uint32_t)arrow, SPR_DATA, 63);
+    POKE(0xD06C, (uint8_t)SPR_PTRS);
+    POKE(0xD06D, (uint8_t)(SPR_PTRS >> 8));
+    POKE(0xD06E, 0x80 | (uint8_t)(SPR_PTRS >> 16));
+    POKE(0xD057, 0x0E);          /* sprites 1-3: 64 pixels wide */
+    POKE(0xD01B, 0x0E);          /* bar behind the text, pointer in front */
+    POKE(0xD017, 0);
+    POKE(0xD01D, 0);
+    POKE(0xD01C, 0);
+    POKE(0xD06B, 0);
+    POKE(0xD055, 0);
+    POKE(0xD076, 0);
+    POKE(0xD054, PEEK(0xD054) & 0xEF); /* sprite H640 off: 320-pixel units */
+    POKE(0xD027, 1);
+    POKE(0xD028, COL_BAR);
+    POKE(0xD029, COL_BAR);
+    POKE(0xD02A, COL_BAR);
+    bar_w = 0xFF;
+    POKE(0xD015, spr_en);
+}
+
+static void spr_pos(uint8_t n, uint16_t x, uint16_t y)
+{
+    uint8_t b = (uint8_t)(1 << n);
+    POKE(0xD000 + n * 2, (uint8_t)x);
+    POKE(0xD001 + n * 2, (uint8_t)y);
+    POKE(0xD010, (x & 0x100) ? (PEEK(0xD010) | b) : (PEEK(0xD010) & ~b));
+}
+
+/* Character cell width in sprite pixels. */
+static uint8_t cellw(void) { return cols == 80 ? 4 : 8; }
+
+void spr_bar(uint8_t x, uint8_t y, uint8_t w)
+{
+    uint8_t row[8], i, j, k;
+    uint16_t pw, px, off;
+    if (!w) {
+        spr_en &= 0xF1;
+        POKE(0xD015, spr_en);
+        return;
+    }
+    pw = (uint16_t)w * cellw();
+    if (w != bar_w) {
+        bar_w = w;
+        for (i = 0; i < 3; i++) {
+            for (j = 0; j < 8; j++) {
+                row[j] = 0;
+                for (k = 0; k < 8; k++) {
+                    off = (uint16_t)i * 64 + j * 8 + k;
+                    if (off < pw) row[j] |= (uint8_t)(0x80 >> k);
+                }
+            }
+            lfill(SPR_BAR + i * 192UL, 0, 168);
+            for (j = 0; j < 8; j++) lcopy((uint32_t)row, SPR_BAR + i * 192UL + j * 8, 8);
+        }
+    }
+    px = SPR_X0 + (uint16_t)x * cellw();
+    for (i = 0; i < 3; i++) spr_pos((uint8_t)(i + 1), px + i * 64, SPR_Y0 + (uint16_t)y * 8);
+    spr_en |= 0x0E;
+    POKE(0xD015, spr_en);
+}
+
+void spr_pointer(uint16_t x, uint16_t y, uint8_t on)
+{
+    if (on) {
+        spr_pos(0, SPR_X0 + x, SPR_Y0 + y);
+        spr_en |= 1;
+    } else {
+        spr_en &= 0xFE;
+    }
+    POKE(0xD015, spr_en);
 }
 
 void video_init(void)
@@ -119,7 +221,7 @@ void draw_text_at(uint8_t x, uint8_t y, const char *s, uint8_t inv)
 void clear_rows(uint8_t from, uint8_t to)
 {
     memset(SCREEN + (uint16_t)from * cols, ' ', (uint16_t)(to - from) * cols);
-    lfill(COLRAM + (uint32_t)from * cols, COL_TEXT, (uint16_t)(to - from) * cols);
+    if (to > from) lfill(COLRAM + (uint32_t)from * cols, COL_TEXT, (uint16_t)(to - from) * cols);
 }
 
 void row_colour(uint8_t y, uint8_t col)
@@ -130,7 +232,7 @@ void row_colour(uint8_t y, uint8_t col)
 /* Draw s (padded) as the inverted status bar. */
 void status_line(const char *s)
 {
-    uint8_t i = 0, *d = SCREEN + (uint16_t)TEXT_ROWS * cols;
+    uint8_t i = 0, *d = SCREEN + (uint16_t)STATUS_ROW * cols;
     while (*s && i < cols) d[i++] = (uint8_t)*s++ | 0x80;
     while (i < cols) d[i++] = ' ' | 0x80;
 }

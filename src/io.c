@@ -165,9 +165,9 @@ void floppy_load(void)
     cbm_k_clrch();
     cbm_k_close(2);
     cbm_k_close(15);
+    after_kernal(); /* ROM out again before after_load (code at $A000+) */
     finish_load();
     set_msg(ok ? "LOADED FROM FLOPPY" : "FILE TOO BIG, TRUNCATED");
-    after_kernal();
 }
 
 /* ---- SD card (Hyppo) ---------------------------------------------------
