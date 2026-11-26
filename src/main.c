@@ -49,6 +49,8 @@ uint16_t hyppo_readfile(void);
 void kernal_setbnk00(void);
 void irq_off(void);
 void irq_on(void);
+void kernal_enter(void);
+void kernal_leave(void);
 void system_reset(void);
 
 /* ---- Editor state ----------------------------------------------------- */
@@ -395,30 +397,46 @@ static uint8_t wait_key(void)
 }
 
 /* ---- Floppy / D81 (KERNAL, device 8) ---------------------------------- */
-static void read_dos_status(void)
+/* Read the drive status line from channel 15, which must already be open.
+ * (Closing channel 15 makes CBM DOS close every other file on the drive,
+ * so a load must keep it open while the data file is open.) */
+static void read_status_ch15(void)
 {
     char *p = msg;
     uint8_t c, n = 0;
     p = put_str(p, "DISK: ");
-    kernal_setbnk00();
-    cbm_k_setlfs(15, 8, 15);
-    cbm_k_setnam("");
-    if (cbm_k_open()) {
-        put_str(p, "NO DRIVE");
-        *p = 0;
-        return;
-    }
     cbm_k_chkin(15);
     while (n < 30) {
         c = cbm_k_chrin();
-        if (c == 13 || (cbm_k_readst() & 0x40)) break;
+        if (c == 13 || (cbm_k_readst() & 0xC3)) break;
         *p++ = (char)c;
         n++;
     }
     *p = 0;
     cbm_k_clrch();
+}
+
+static uint8_t open_ch15(void)
+{
+    kernal_setbnk00();
+    cbm_k_setlfs(15, 8, 15);
+    cbm_k_setnam("");
+    if (cbm_k_open() || (cbm_k_readst() & 0x80)) {
+        cbm_k_close(15);
+        set_msg("DISK: NO DRIVE 8 (MOUNT A D81)");
+        return 0;
+    }
+    return 1;
+}
+
+static void read_dos_status(void)
+{
+    if (!open_ch15()) return;
+    read_status_ch15();
     cbm_k_close(15);
 }
+
+static uint8_t status_ok(void) { return msg[6] == '0' && msg[7] == '0'; }
 
 static void disk_cmd(const char *cmd)
 {
@@ -431,7 +449,7 @@ static void disk_cmd(const char *cmd)
 
 static void after_kernal(void)
 {
-    irq_off();
+    kernal_leave();
     set_mode(cols);
     flush_keys();
 }
@@ -439,18 +457,23 @@ static void after_kernal(void)
 static void floppy_save(void)
 {
     uint32_t i, L = text_len();
-    irq_on();
+    kernal_enter();
+    if (!open_ch15()) { after_kernal(); return; }
+    cbm_k_close(15);
     disk_cmd("S0:" FILE_NAME); /* scratch the old copy (error if none: fine) */
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
     cbm_k_setnam(FILE_NAME ",S,W");
     if (cbm_k_open() == 0 && cbm_k_chkout(2) == 0) {
-        for (i = 0; i < L; i++) cbm_k_chrout(char_at(i));
+        for (i = 0; i < L; i++) {
+            cbm_k_chrout(char_at(i));
+            if (cbm_k_readst() & 0x83) break; /* device gone / timeout */
+        }
     }
     cbm_k_clrch();
     cbm_k_close(2);
     read_dos_status();
-    if (msg[6] == '0' && msg[7] == '0') {
+    if (status_ok()) {
         dirty = 0;
         set_msg("SAVED TO FLOPPY (UNIT 8)");
     }
@@ -498,19 +521,22 @@ static void floppy_load(void)
     uint8_t c, st;
     uint16_t n = 0;
     uint8_t ok = 1;
-    irq_on();
+    kernal_enter();
+    if (!open_ch15()) { after_kernal(); return; }
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
     cbm_k_setnam(FILE_NAME ",S,R");
     if (cbm_k_open()) {
         cbm_k_close(2);
+        cbm_k_close(15);
         set_msg("DISK: OPEN FAILED");
         after_kernal();
         return;
     }
-    read_dos_status();
-    if (!(msg[6] == '0' && msg[7] == '0')) {
+    read_status_ch15(); /* e.g. "62,FILE NOT FOUND": keep the text as is */
+    if (!status_ok()) {
         cbm_k_close(2);
+        cbm_k_close(15);
         after_kernal();
         return;
     }
@@ -530,6 +556,7 @@ static void floppy_load(void)
     if (ok && n) ok = load_block(sector, n);
     cbm_k_clrch();
     cbm_k_close(2);
+    cbm_k_close(15);
     finish_load();
     set_msg(ok ? "LOADED FROM FLOPPY" : "FILE TOO BIG, TRUNCATED");
     after_kernal();
@@ -609,19 +636,20 @@ static const char *const help_lines[] = {
     "MEGA#Markdown  proof of concept v0.1",
     "(c) 2027 retroCombs Media, LLC",
     "MIT License. Built with AI help.",
-    "",
     "Tip: paypal.me/stevencombs",
     "",
     "CAPS LOCK down 80 col, up 40 col",
-    "F7  switches 80/40 (for Xemu)",
-    "Cursor keys  move   HOME  line start",
+    "F7 or CTRL+W or MEGA+4  switch 80/40",
+    "F1 or CTRL+A  this help",
+    "F3 or CTRL+D  save floppy (unit 8)",
+    "F4 or CTRL+L  load floppy (unit 8)",
+    "F5 or CTRL+B  save SD",
+    "F6 or CTRL+R  load SD",
+    "Cursor keys move   HOME line start",
     "CLR (SHIFT+HOME)  top of document",
-    "DEL  backspace   INST  delete right",
-    "RETURN  new line   TAB  4 spaces",
-    "F3 save floppy   F4 load floppy",
-    "F5 save SD       F6 load SD",
-    "File name: NOTES.MD (unit 8 or SD)",
-    "ESC twice  quit (reset)",
+    "DEL backspace   INST delete right",
+    "RETURN new line   TAB 4 spaces",
+    "File: NOTES.MD   ESC twice: quit",
     "",
     "Press any key to go back.",
     0};
@@ -651,7 +679,7 @@ int main(void)
     video_init();
     flush_keys();
     reset_buffer();
-    set_msg("F1 = HELP");
+    set_msg("F1 OR CTRL+A = HELP");
     caps_last = PEEK(0xD611) & 0x40;
     if (!caps_last) set_mode(40); /* start in the mode the key is set to */
     redraw();
@@ -695,12 +723,18 @@ int main(void)
         case 0x94: delete_forward(); break;                       /* INST */
         case 0x0D: insert_char('\n'); break;                      /* RETURN */
         case 0x09: for (i = 0; i < TAB_WIDTH; i++) insert_char(' '); break;
-        case 0xF1: show_help(); break;
-        case 0xF7: set_columns(cols == 80 ? 40 : 80); break; /* fallback toggle: Xemu has no CAPS LOCK bit */
-        case 0xF3: floppy_save(); break;
-        case 0xF4: floppy_load(); break;
-        case 0xF5: sd_save(); break;
-        case 0xF6: sd_load(); break;
+        /* Commands. Each has a function key and a CTRL (or MEGA) key, so
+         * they still work when the host (for example macOS media keys)
+         * swallows function keys before Xemu sees them. The CTRL codes come
+         * from the $D610 CTRL table (matrix_to_ascii.vhdl) and do not clash
+         * with any editing key. F2 and F8 (SHIFT+F1/F7) count as F1/F7. */
+        case 0xF1: case 0xF2: case 0x01: show_help(); break;           /* F1, F2, CTRL+A */
+        case 0xF7: case 0xF8: case 0x17: case 0x97:                    /* F7, F8, CTRL+W, MEGA+4 */
+            set_columns(cols == 80 ? 40 : 80); break;
+        case 0xF3: case 0x04: floppy_save(); break;                    /* F3, CTRL+D */
+        case 0xF4: case 0x0C: floppy_load(); break;                    /* F4, CTRL+L */
+        case 0xF5: case 0x02: sd_save(); break;                        /* F5, CTRL+B */
+        case 0xF6: case 0x12: sd_load(); break;                        /* F6, CTRL+R */
         case 0x1B:
             if (quit_armed || !dirty) {
                 system_reset();

@@ -67,3 +67,41 @@ hr_fail:
 	lda #0
 	ldx #0
 	rts
+
+; void kernal_enter(void) / void kernal_leave(void)
+; The llvm-mos start-up code (unmap-basic) sets $01=$3E and $D030=$44,
+; which unmaps the ROM at $C000-$CFFF and $A000-$BFFF. The MEGA65 KERNAL
+; jumps into $C000-$CFFF code (and its BRK vector, $0316, points at $CE26),
+; so calling it in that state runs RAM and hangs. kernal_enter restores the
+; mapping BASIC had when it started us ($01=$3F, $D030=$64, the values the
+; llvm-mos exit code puts back) before any KERNAL call; kernal_leave puts
+; our mapping back. Interrupts stay off; the KERNAL may enable them itself.
+.global kernal_enter
+.section .text.kernal_enter,"ax",@progbits
+kernal_enter:
+	sei
+	lda $01
+	sta saved_01
+	lda $D030
+	sta saved_d030
+	lda #$3F
+	sta $01
+	lda #$64
+	sta $D030
+	rts
+
+.global kernal_leave
+.section .text.kernal_leave,"ax",@progbits
+kernal_leave:
+	sei
+	lda saved_d030
+	sta $D030
+	lda saved_01
+	sta $01
+	rts
+
+.section .bss.kernal_saved,"aw",@nobits
+saved_01:
+	.byte 0
+saved_d030:
+	.byte 0
