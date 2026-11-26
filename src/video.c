@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - VIC-IV text screen, keyboard queue, small helpers.
+ * MEGA#Markdown v1.02 - VIC-IV text screen, keyboard queue, small helpers.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
@@ -13,15 +13,18 @@ char *put_str(char *d, const char *s)
     return d;
 }
 
+/* Decimal by repeated subtraction (v1.02): no 32-bit division routine
+ * in the program, which frees room in the low region. Values here stay
+ * below 10,000,000 (document length, line numbers, word counts). */
 char *put_u32(char *d, uint32_t v)
 {
-    char tmp[11];
-    uint8_t n = 0;
-    do {
-        tmp[n++] = (char)('0' + (uint8_t)(v % 10));
-        v /= 10;
-    } while (v);
-    while (n) *d++ = tmp[--n];
+    static const uint32_t p10[6] = {1000000, 100000, 10000, 1000, 100, 10};
+    uint8_t i, c, z = 0;
+    for (i = 0; i < 6; i++) {
+        for (c = '0'; v >= p10[i]; c++) v -= p10[i];
+        if (c > '0' || z) { *d++ = (char)c; z = 1; }
+    }
+    *d++ = (char)('0' + (uint8_t)v);
     return d;
 }
 

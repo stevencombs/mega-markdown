@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - shared declarations.
+ * MEGA#Markdown v1.02 - shared declarations.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #ifndef MM_H
@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.01"
+#define MM_VERSION "1.02"
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -104,7 +104,7 @@ extern uint8_t th_bg, th_text, th_status, th_head, th_menu;
 #define COL_BAR  7     /* sprite highlight bar: yellow */
 #define NTHEMES 4
 void apply_theme(uint8_t t);
-void ctrl_move(uint8_t k, uint8_t back); /* CTRL+cursor: word / document jumps */
+void ctrl_move(uint8_t k, uint8_t back); /* MEGA+cursor: word / document jumps */
 void ctrl_move_ov(uint8_t k, uint8_t back); /* format.c (overlay) */
 void store_unpack(uint16_t len); /* sys.s: unpack the store into bank 1 */
 
@@ -128,9 +128,14 @@ typedef struct {
     uint8_t magic;     /* PREFS_MAGIC */
     uint8_t theme, ptheme, crlf, autosave, as_min, sound, splash;
     uint8_t st_date, st_clock, st_counts, st_pos, st_file, st_as;
+    uint8_t lnum;      /* v1.02: line numbers gutter (0 = Off) */
 } prefs_t;
 #define PREFS_MAGIC 0xA7
 extern prefs_t prefs;
+/* v1.02 line numbers: gutter width (0 or GUTTER) and text width (cols -
+ * gut), set by redraw() from prefs.lnum; next_row() wraps at tw. */
+#define GUTTER 5
+extern uint8_t gut, tw;
 extern char cur_name[17];       /* current file name */
 extern uint8_t cur_dev;         /* 0 = none yet, 8 = floppy, 1 = SD */
 extern uint8_t as_flag;         /* 1 = autosaved since last edit */
@@ -181,6 +186,7 @@ extern uint8_t dirty;
 extern uint8_t scratch[512];
 uint32_t text_len(void);
 uint8_t char_at(uint32_t p);
+uint16_t nl_before_gap(uint32_t from); /* line ends in [from, gs) */
 void gap_to(uint32_t p);
 void cache_flush(void);
 uint8_t buf_insert_far(uint32_t pos, uint32_t src, uint32_t len);

@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - the editor: display, cursor, lists, selection and
+ * MEGA#Markdown v1.02 - the editor: display, cursor, lists, selection and
  * clipboard, undo/redo keys, find & replace, go to line, heading outline,
  * status bar and the main loop.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -17,23 +17,24 @@ static char find_text[32], repl_text[32], numbuf[8];
  * the row runs to the end of the text. A row breaks after the last space
  * that fits; only a word longer than the screen width is cut. */
 static uint8_t rowbuf[82];
+uint8_t gut = 0, tw = 80;   /* v1.02 line numbers gutter, text width */
 static uint32_t next_row(uint32_t p)
 {
     uint32_t L = text_len(), left;
     uint8_t i, n, c, last = 0xFF;
     if (p >= L) return END_POS;
     left = L - p;
-    n = (left > cols) ? (uint8_t)(cols + 1) : (uint8_t)left;
+    n = (left > tw) ? (uint8_t)(tw + 1) : (uint8_t)left;
     buf_read(p, rowbuf, n); /* one DMA read instead of a char_at per column */
-    for (i = 0; i < n && i < cols; i++) {
+    for (i = 0; i < n && i < tw; i++) {
         c = rowbuf[i];
         if (c == '\n') return p + i + 1;
         if (c == ' ') last = i;
     }
-    if (n < cols) return END_POS;     /* the text ends inside this row */
-    if (n == cols) return p + cols;   /* exactly full last row: cursor goes below */
-    if (rowbuf[cols] == '\n') return p + cols; /* full row, newline follows */
-    if (last == 0xFF) return p + cols;          /* one long word: hard break */
+    if (n < tw) return END_POS;     /* the text ends inside this row */
+    if (n == tw) return p + tw;   /* exactly full last row: cursor goes below */
+    if (rowbuf[tw] == '\n') return p + tw; /* full row, newline follows */
+    if (last == 0xFF) return p + tw;          /* one long word: hard break */
     return p + last + 1;
 }
 
@@ -99,6 +100,45 @@ static void keep_cursor_visible(void)
 }
 
 HI_CODE
+/* ---- Line numbers gutter (v1.02) ---------------------------------------- */
+/* lnd: the line number of the row being drawn as 4 right-aligned digits
+ * (a decimal counter, so drawing needs no division). Past 9999 it shows
+ * the last 4 digits. ln_first = 1 if the row starts a line. */
+static char lnd[4];
+static uint8_t ln_first;
+
+/* Line of the first shown row: the cursor's line minus the line ends
+ * between top and the cursor (top is never after the cursor). */
+__attribute__((noinline)) static void top_line(void)
+{
+    char t[8];
+    uint8_t n, i;
+    uint16_t k = nl_before_gap(top);
+    ln_first = !top || nl_before_gap(top - 1) != k;
+    n = (uint8_t)(put_u32(t, cur_line - k) - t);
+    for (i = 0; i < 4; i++) lnd[3 - i] = i < n ? t[n - 1 - i] : ' ';
+}
+
+__attribute__((noinline)) static void ln_inc(void)
+{
+    uint8_t i = 3;
+    for (;;) {
+        if (lnd[i] == ' ') { lnd[i] = '1'; return; }
+        if (lnd[i] != '9') { lnd[i]++; return; }
+        lnd[i] = '0';
+        if (!i) return;
+        i--;
+    }
+}
+
+/* Gutter of screen row y: the number (show = 1) or blank, then a space. */
+__attribute__((noinline)) static void gutter(uint8_t y, uint8_t show)
+{
+    uint8_t *d = SCREEN + (uint16_t)y * cols;
+    memset(d, ' ', GUTTER);
+    if (show) memcpy(d, lnd, 4);
+}
+
 /* ---- Status bar ------------------------------------------------------- */
 static const char months[] = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC";
 static char *put_bcd(char *p, uint8_t v)
@@ -187,20 +227,25 @@ static uint8_t full_redraw;
 static uint8_t redraw(void)
 {
     uint32_t r, L = text_len(), p, n, lim, s0, s1;
-    uint8_t y, i, c, a, b;
+    uint8_t y, i, c, a, b, nl = 0;
     uint8_t *d;
+    gut = prefs.lnum ? GUTTER : 0;
+    tw = (uint8_t)(cols - gut);
     keep_cursor_visible();
     sel_range(&s0, &s1);
+    if (gut) { top_line(); nl = ln_first; }
     r = top;
     for (y = 0; y < TEXT_ROWS; y++) {
         if (!full_redraw && PEEK(0xD610)) return 0;
-        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
+        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols + gut;
         i = 0;
         a = b = 0;
+        if (gut) gutter((uint8_t)(y + TEXT_TOP), r != END_POS && nl);
         if (r != END_POS) {
             n = next_row(r);
             lim = (n == END_POS) ? L : n;
-            for (p = r; p < lim && i < cols; p++) {
+            c = 0;
+            for (p = r; p < lim && i < tw; p++) {
                 c = char_at(p);
                 if (c == '\n') break;
                 if (c < 32 || c > 126) c = ' ';
@@ -212,12 +257,15 @@ static uint8_t redraw(void)
                 }
                 d[i++] = c;
             }
-            if (i < cols && p == gs && (p < lim || n == END_POS)) d[i++] = ' ' | 0x80;
+            nl = c == '\n';        /* the next row starts a new line */
+            if (nl && gut) ln_inc();
+            if (i < tw && p == gs && (p < lim || n == END_POS)) d[i++] = ' ' | 0x80;
             r = n;
         }
-        while (i < cols) d[i++] = ' ';
+        while (i < tw) d[i++] = ' ';
         row_colour(y + TEXT_TOP, COL_TEXT);
-        if (b > a) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + a, COL_SEL, b - a);
+        if (gut) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols, COL_MENU, GUTTER);
+        if (b > a) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + gut + a, COL_SEL, b - a);
     }
     menu_bar_draw();
     draw_status();
@@ -756,7 +804,7 @@ static void mouse_click(void)
         m = menu_at(col);
         if (m != 0xFF && (k = menu_run(m, 1)) != 0) do_key(k);
     } else if (row < STATUS_ROW) {
-        click_text(row, col);
+        click_text(row, col < gut ? 0 : (uint8_t)(col - gut));
     }
 }
 
@@ -863,13 +911,13 @@ int main(void)
          * the key can act only as 40/80. SHIFT still gives capitals. */
         if ((mod & 0x40) && !(mod & 0x03) && k >= 'A' && k <= 'Z') k = (uint8_t)(k + 32);
 
-        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_THEME)) continue; /* menu-only codes */
-        /* CTRL+cursor keys: word left/right, top/bottom of the document */
-        if ((key_mod & 0x04) && (k == 0x9D || k == 0x91)) {
+        /* MEGA+cursor keys: word left/right, top/bottom of the document */
+        if ((key_mod & 0x08) && (k == 0xED || k == 0xEE)) {
             undo_break();
             ctrl_move(k, key_mod & 0x03);
             continue;
         }
+        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_THEME)) continue; /* menu-only codes */
         do_key(k);
     }
     return 0;

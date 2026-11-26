@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - gap buffer in chip RAM (banks 4-5).
+ * MEGA#Markdown v1.02 - gap buffer in chip RAM (banks 4-5).
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  *
  * The text lives in one gap buffer at BUF_BASE. Logical position p is the
@@ -77,6 +77,13 @@ static uint16_t count_nl_phys(uint32_t ph, uint32_t n)
     }
     cache_base = END_POS;
     return nl_count;
+}
+
+/* Line ends in [from, gs): the text before the gap is stored in order
+ * (v1.02 line numbers). */
+uint16_t nl_before_gap(uint32_t from)
+{
+    return count_nl_phys(from, gs - from);
 }
 
 void gap_to(uint32_t p)
