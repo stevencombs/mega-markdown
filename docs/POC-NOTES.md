@@ -9,6 +9,87 @@ Status: proof of concept, built and tested on Nov 25, 2026. Everything marked **
 - **Core release 0.97** (commit `aaf4542`, May 1, 2025) and **0.97.2** (commit `03b24c6`, Sep 28, 2025, an R6A-only compatibility patch with no other changes). Both list **HYPPO 1.02, HDOS 1.03**, Freezer 0.40 and ROM 920413. Sources: [Release 0.97 wiki page](https://mega65.atlassian.net/wiki/spaces/MEGA65/pages/725024771/Release+0.97+-+10th+Anniversary+Edition), [Release 0.97.2 wiki page](https://mega65.atlassian.net/wiki/spaces/MEGA65/pages/725614593/Release+0.97.2+-+Bugfix+Release+for+the+MEGA65+R6A+board+revision), [mega65-core releases](https://github.com/MEGA65/mega65-core/releases)
 - Toolchain: llvm-mos SDK **v23.4.0** (Oct 26, 2026) and mega65-libc commit `49f2f115` (Sep 18, 2025). Both are pinned in `build.sh`.
 
+## Fixes after Steven's second Xemu test (Nov 25, 2026, late evening)
+
+Steven's report (Xemu 20260129235930-master, ROM 920417, a real `.img` SD card image): `SD: WRITE FAILED` after he put a `NOTES.MD` on the image, the status bar cut off the message, no word wrap, ESC twice did not quit, and F5 seemed to overlap with save and 40/80. He also asked for automatic list markers.
+
+### SD save: root cause (confirmed in Xemu)
+
+- **Hyppo `writefile` (trap `$1C`) can only overwrite a file's existing length.** In `dos_updatereturnsize` (`src/hyppo/dos.asm` in mega65-core), a write fails as soon as the bytes left in the file reach 0, and the file never gets longer. A **0-byte** `NOTES.MD` (what `touch` or an empty new file in a Mac editor makes) fails on the very first write, and Hyppo sets **no error code** for that case.
+- Reproduced on the box: the old build with a 0-byte `NOTES.MD` on a real FAT32 image shows exactly `SD: WRITE FAILED`.
+- **Second bug:** the old save counted 512 bytes for every sector written. With a small file (for example 20 bytes), it said "saved" but only the first 20 bytes reached the card.
+- **Third bug, found while fixing:** Hyppo `setname` (trap `$2E`) only uses Y as the page of the name and ignores X (`hypervisor_setup_copy_region` sets the low byte to 0), so the name must start on a page boundary. mega65-libc's `open()` gets this right by copying the name to `$0100`, but it does not check whether `openfile` worked. The new `sd_open` in `src/sys.s` checks the carry after setname, findfile and openfile, and the name is copied into a page-aligned buffer first.
+
+The fix:
+- Save first reads the whole file to measure it, then writes. Nothing is written unless the text fits.
+- 0-byte file: `SD: NOTES.MD IS 0 BYTES, MAKE IT 64KB`.
+- File smaller than the text: `SD: NOTES.MD 20 B, TEXT 38 B` (file size, then text size). The file is left unchanged.
+- File not found or not openable: `SD: NO NOTES.MD ERR $88` (or `SD: OPEN NOTES.MD ERR $XX`), with the Hyppo `geterrorcode` (trap `$38`) value in hex. `$88` is "file not found" in `src/hyppo/constants.asm`.
+- A failed write part way: `SD WRITE ERR $XX AT n` (bytes written before the failure).
+- Success: `SAVED TO SD NOTES.MD, n B` (the text size).
+
+How to make the file on the Mac (64 KB of spaces), in Terminal, then copy it to the root of the card or image:
+- `printf '%65536s' '' > NOTES.MD`
+
+### Word wrap
+
+- Rows now break after the last space that fits, in 40 and 80 columns, so the next row starts with the next word (no leading space). Only a word longer than the screen width is cut at the edge.
+- Cursor up/down, left/right, HOME, scrolling and redraw all use the same row rules.
+- Up/down keep the column, but clip it to a shorter row (the column is not remembered after that).
+- If a word ends exactly at the right edge and a space follows, the word moves to the next row (the row keeps a spare column for the space).
+
+### Lists
+
+- If a line starts (after any indent) with `* `, `- `, `+ ` or a number and `. ` (any number of digits), RETURN starts the next line with the same indent and marker. Numbers count up: `9.` then `10.` then `11.`.
+- RETURN on a line that holds only the marker removes the marker and ends the list. So "two RETURNs" exits the list; the second one leaves a blank line where the empty marker was.
+- In Xemu, `*` is the host `]` key (or keypad `*`), because Xemu maps keys by position.
+
+### Status bar
+
+- A message now replaces the line, column and size numbers, so it is never cut off. At 80 columns the bar shows `MEGA#Markdown  NOTES.MD*  ` and the message; at 40 columns, only the message. The numbers come back with the next key.
+
+### Quit
+
+- **ESC** (as before), **CTRL+Q** (new) and **RUN/STOP** (new) all quit: once if the text is saved, twice if not (`UNSAVED! ESC OR CTRL+Q AGAIN TO QUIT`).
+- CTRL+Q gives the same `$D610` code as cursor down (`$11`), so the editor checks the CTRL bit in `$D611`.
+- Quit now puts back BASIC's ROM mapping (`$01=$3F`, `$D030=$64`) before jumping through the reset vector.
+- **Not reproduced:** on the box (Xemu 20260129235930 on Linux, ROM 920417), the **old** build also quit with ESC, both clean (one press) and unsaved (two presses). Xemu's MEGA65 keymap sends the host ESC key as the MEGA65 ESC key (`$1B`); its C64 table maps ESC to RUN/STOP, but that table is not used for the MEGA65 keyboard (`xemu/c64_kbd_mapping.c`). **VERIFY** on the Mac. One likely reason (**hypothesis**): the old 40-column status bar cut the "ESC again" message, so an unsaved quit looked like nothing happened. If ESC still does nothing on the Mac, try CTRL+Q.
+
+### F5
+
+- In the code, F5 (`$F5`) only saves to SD; nothing else uses `$F5`, and save never changes 40/80. **VERIFY** on the Mac. On macOS, F5 can be a system key (for example keyboard backlight or dictation, depending on the Mac), so use **CTRL+B** to save. The CTRL keys are the main keys; function keys are extras.
+
+### Tested on the box (Xemu 20260129235930-master, ROM 920417, real FAT32 `.img`)
+
+- 0-byte `NOTES.MD`: new message shown, file unchanged. Old build: `SD: WRITE FAILED` (Steven's error).
+- 20-byte `NOTES.MD` with 38 bytes of text: size message shown, file unchanged.
+- 64 KB `NOTES.MD`: saved 225 bytes of text plus space padding; read back on the box with `mtype`, the text matched; CTRL+R loaded it back.
+- Word wrap at 40 and 80 columns, including a 57-character word, and cursor up through wrapped rows.
+- Lists: `* ` items, then `9.`, `10.`, `11.`, and double RETURN to end each list.
+- Quit: ESC on a saved document, and CTRL+Q twice on an unsaved one, both reset to the BASIC 65 start screen.
+- Regression: help screen, floppy save (CTRL+D) on the D81.
+- RUN/STOP as a quit key was not pressed in the test (**VERIFY**).
+
+![40 columns: word wrap, a bullet list, a numbered list from 9 to 11, and a long word cut at the edge.](images/2026-11-25_v3-wrap-lists-40col.svg)
+
+*40 columns: word wrap, a bullet list, a numbered list from 9 to 11, and a long word cut at the edge.*
+
+![The same text at 80 columns.](images/2026-11-25_v3-wrap-lists-80col.svg)
+
+*The same text at 80 columns.*
+
+![Saving to a 0-byte NOTES.MD now says what is wrong.](images/2026-11-25_v3-sd-0-byte-file.svg)
+
+*Saving to a 0-byte NOTES.MD now says what is wrong.*
+
+![Saved to a 64 KB NOTES.MD on a real FAT32 image.](images/2026-11-25_v3-sd-64k-saved.svg)
+
+*Saved to a 64 KB NOTES.MD on a real FAT32 image.*
+
+![CTRL+Q on unsaved text asks once more.](images/2026-11-25_v3-quit-ctrlq-unsaved.svg)
+
+*CTRL+Q on unsaved text asks once more.*
+
 ## Fixes after Steven's first Xemu test (Nov 25, 2026)
 
 Steven's report: F3 (floppy save) locked up, the function keys other than the help key did nothing, and 40/80 would not switch. He sent a 384 KB chip RAM dump taken after the hang.
@@ -48,7 +129,7 @@ Tested on the box in Xemu **20260129235930-master** (the same build Steven upgra
 
 ## What works in Xemu (box test)
 
-- Full-screen editor with soft wrap at the screen width, a block cursor, and a status bar (file name, unsaved `*`, line, column, character count, 80/40 mode, messages).
+- Full-screen editor with soft word wrap at the screen width (since the second fix round; before that it cut words), a block cursor, and a status bar (file name, unsaved `*`, line, column, character count, 80/40 mode, messages).
 - Typing, RETURN, DEL (backspace), INST (delete right, SHIFT+DEL), TAB (4 spaces).
 - Cursor keys in all four directions across wrapped rows, HOME (line start), CLR (SHIFT+HOME, top of document).
 - Scrolling through a long document (30 wrapped paragraphs, about 2,600 characters, typed without losing keys).
@@ -61,7 +142,7 @@ Tested on the box in Xemu **20260129235930-master** (the same build Steven upgra
 - **Floppy / D81 save and load (F3 / F4):** fixed and tested on ROM 920417 in Xemu (see the fixes section). Under Open ROMs, save still hangs. **VERIFY** on ROM 920413 and on a real floppy.
 - **Running from the D81 (`RUN "*"` or `DLOAD`)**: the D81 was checked by reading it back on the box (the PRG inside matches byte for byte), but it was not booted. **VERIFY**.
 - **CAPS LOCK as the 40/80 key: not testable in Xemu.** Xemu does not report CAPS LOCK in `$D611` (its keymap has CAPSLOCK unmapped, and its `$D611` code has no CAPS bit). **VERIFY on real hardware.**
-- ESC twice (quit by jumping through the reset vector) was not tested. **VERIFY**.
+- Quit (ESC, CTRL+Q) was tested in the second fix round on Linux Xemu; **VERIFY** ESC on the Mac.
 - Real hardware: nothing has run on a MEGA65 yet.
 
 ## Screenshots (Xemu, Open ROMs)
@@ -132,9 +213,9 @@ What the POC does:
 ## Saving to the SD card (limits)
 
 - Shipped Hyppo (1.02 / HDOS 1.03) cannot create files. `mkfile` is marked "implementation started" in `dos.asm` for both the 0.97 release tag and the current development branch. `writefile` only writes sectors of a file that already exists and stops at its current length ([dos.asm at release-0.97.0](https://github.com/MEGA65/mega65-core/blob/release-0.97.0/src/hyppo/dos.asm)).
-- So `NOTES.MD` **must already exist** on the SD card (create it on the Mac first, as a plain text file in the root folder, in 8.3 upper case). Make it bigger than the text you plan to write, for example 64 KB of spaces.
+- So `NOTES.MD` **must already exist** on the SD card (create it on the Mac first, as a plain text file in the root folder, in 8.3 upper case). Make it bigger than the text you plan to write, for example 64 KB of spaces. A 0-byte file cannot be written at all.
 - Save writes the text from the start of the file and fills the rest with spaces, because the file's length cannot change. Load strips those trailing spaces again. In Obsidian, the file will have trailing spaces at the end.
-- If the text is longer than the file, the save stops and says `SD: FILE TOO SMALL, TEXT CUT OFF`.
+- If the text is longer than the file, the save writes nothing and shows both sizes, for example `SD: NOTES.MD 20 B, TEXT 38 B`.
 - The file is looked up in Hyppo's current directory (root by default). **VERIFY** on hardware.
 - **VERIFY with a spare SD card first.** `writefile` writes raw sectors. It worked in Xemu's virtual SD card, but it has not been tried on a real card.
 

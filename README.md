@@ -16,6 +16,15 @@ Proof of concept (v0.1). Not ready for everyday use yet. See [docs/POC-NOTES.md]
 
 Like the C128 core for the MEGA65, the CAPS LOCK key sets the display width: key down is 80 columns, key up is 40 columns. In Xemu, which does not pass CAPS LOCK through, press F7 or CTRL+W (or MEGA+4) to switch. See `docs/POC-NOTES.md` for the source.
 
+## Keys
+
+- Help: CTRL+A (or F1)
+- 80/40: CTRL+W (or F7, MEGA+4)
+- Save / load floppy: CTRL+D / CTRL+L (or F3 / F4)
+- Save / load SD: CTRL+B / CTRL+R (or F5 / F6). `NOTES.MD` must already exist on the card and be bigger than the text (for example 64 KB of spaces).
+- Quit: ESC or CTRL+Q (twice if unsaved)
+- Lists: start a line with `* `, `- ` or `1. `; RETURN adds the next marker, and RETURN on an empty marker ends the list.
+
 ## Screenshots
 
 From Xemu (Open ROMs). More in [docs/POC-NOTES.md](docs/POC-NOTES.md#screenshots-xemu-open-roms).

@@ -44,7 +44,9 @@
 #define COL_STATUS 15 /* light grey (status bar is drawn inverted) */
 
 extern const uint8_t font_data[2048];
-uint8_t hyppo_writefile(void);
+uint16_t hyppo_writefile(void);
+uint8_t hyppo_geterror(void);
+uint8_t sd_open(const char *name);
 uint16_t hyppo_readfile(void);
 void kernal_setbnk00(void);
 void irq_off(void);
@@ -62,7 +64,9 @@ static uint16_t cur_line = 1;
 static uint8_t dirty = 0;
 static uint8_t quit_armed = 0;
 static char msg[48];
-static uint8_t sector[512];
+/* Page aligned: Hyppo setname reads the file name from the start of the
+ * page given in Y (it ignores X), so the name is copied here first. */
+static uint8_t sector[512] __attribute__((aligned(256)));
 
 /* ---- Small string helpers -------------------------------------------- */
 static char *put_str(char *d, const char *s)
@@ -183,31 +187,46 @@ static uint32_t line_start(uint32_t p)
     return p;
 }
 
-static uint32_t row_start(uint32_t p)
-{
-    uint32_t ls = line_start(p);
-    return ls + ((p - ls) / cols) * cols;
-}
-
-/* Start of the display row after the one starting at p, or END_POS. */
+/* Start of the display row after the one starting at p, or END_POS when
+ * the row runs to the end of the text. Soft word wrap: a row breaks after
+ * the last space that fits, so the next row starts with the next word (no
+ * leading space). Only a word longer than the screen width is cut. */
 static uint32_t next_row(uint32_t p)
 {
-    uint32_t L = text_len();
-    uint8_t i;
+    uint32_t L = text_len(), q;
+    uint8_t i, c, last = 0xFF;
     for (i = 0; i < cols; i++) {
-        if (p + i >= L) return END_POS;
-        if (char_at(p + i) == '\n') return p + i + 1;
+        q = p + i;
+        if (q >= L) return END_POS;
+        c = char_at(q);
+        if (c == '\n') return q + 1;
+        if (c == ' ') last = i;
     }
-    return p + cols;
+    q = p + cols;
+    if (q >= L) return q; /* exactly full last row: the cursor goes below */
+    c = char_at(q);
+    if (c == '\n') return q; /* row is exactly full, newline follows */
+    if (last == 0xFF) return q; /* one long word: hard break */
+    return p + last + 1;
 }
 
-/* Number of cursor positions reachable in the row starting at r. */
+/* Start of the display row that holds position p. */
+static uint32_t row_start(uint32_t p)
+{
+    uint32_t r = line_start(p), n;
+    for (;;) {
+        n = next_row(r);
+        if (n == END_POS || n > p) return r;
+        r = n;
+    }
+}
+
+/* Highest cursor column in the row starting at r. */
 static uint32_t row_limit(uint32_t r)
 {
     uint32_t n = next_row(r);
     if (n == END_POS) return text_len() - r;
-    if (char_at(n - 1) == '\n') return n - r - 1;
-    return n - r;
+    return n - r - 1;
 }
 
 static void cursor_up(void)
@@ -319,7 +338,17 @@ static void draw_status(void)
     char *p = line;
     uint32_t col = gs - line_start(gs) + 1;
     uint8_t i;
-    if (cols == 80) {
+    if (msg[0]) {
+        /* A message wins over the line/column/size numbers, so it is never
+         * cut off (messages are kept to 38 characters or less). */
+        p = put_str(p, " ");
+        if (cols == 80) {
+            p = put_str(p, "MEGA#Markdown  ");
+            p = put_str(p, FILE_NAME);
+            p = put_str(p, dirty ? "*  " : "   ");
+        }
+        p = put_str(p, msg);
+    } else if (cols == 80) {
         p = put_str(p, " MEGA#Markdown POC  ");
         p = put_str(p, FILE_NAME);
         p = put_str(p, dirty ? "* " : "  ");
@@ -340,7 +369,7 @@ static void draw_status(void)
         p = put_u32(p, col);
         p = put_str(p, " 40c ");
     }
-    p = put_str(p, msg);
+    if (p > line + cols) p = line + cols;
     while (p < line + cols) *p++ = ' ';
     *p = 0;
     for (i = 0; i < cols; i++)
@@ -349,7 +378,7 @@ static void draw_status(void)
 
 static void redraw(void)
 {
-    uint32_t r, L = text_len(), p;
+    uint32_t r, L = text_len(), p, n, lim;
     uint8_t y, i, c;
     uint8_t *d;
     keep_cursor_visible();
@@ -358,18 +387,18 @@ static void redraw(void)
         d = SCREEN + (uint16_t)y * cols;
         i = 0;
         if (r != END_POS) {
-            p = r;
-            while (i < cols) {
-                p = r + i;
-                if (p >= L) break;
+            n = next_row(r);
+            lim = (n == END_POS) ? L : n;
+            for (p = r; p < lim && i < cols; p++) {
                 c = char_at(p);
                 if (c == '\n') break;
                 if (c < 32 || c > 126) c = ' ';
                 if (p == gs) c |= 0x80;
                 d[i++] = c;
             }
-            if (i < cols && p == gs) d[i++] = ' ' | 0x80;
-            r = next_row(r);
+            /* cursor on the newline, or at the very end of the text */
+            if (i < cols && p == gs && (p < lim || n == END_POS)) d[i++] = ' ' | 0x80;
+            r = n;
         }
         while (i < cols) d[i++] = ' ';
     }
@@ -564,39 +593,92 @@ static void floppy_load(void)
 
 /* ---- SD card (Hyppo) ---------------------------------------------------
  * Hyppo cannot create a file yet (mkfile is not finished in the shipped
- * Hyppo), and writefile only overwrites sectors of a file that already
- * exists, without changing its length. So: NOTES.MD must already exist on
- * the SD card (pre-create it on the Mac), the save fills the file from
- * the start, and any space left over is padded with spaces. Loading trims
- * that padding again.
+ * Hyppo), and writefile (trap $1C) only overwrites sectors inside the
+ * file's existing length: it fails as soon as the bytes left in the file
+ * reach 0, and it never makes the file longer. A 0-byte NOTES.MD therefore
+ * fails on the very first write (and Hyppo sets no error code for that).
+ * So: NOTES.MD must already exist on the SD card and be at least as big as
+ * the text (make it 64 KB on the Mac). The save measures the file first,
+ * fills it from the start and pads the rest with spaces; loading trims that
+ * padding again.
  */
+static char *put_hex(char *d, uint8_t v)
+{
+    static const char hx[] = "0123456789ABCDEF";
+    *d++ = '$';
+    *d++ = hx[v >> 4];
+    *d++ = hx[v & 15];
+    return d;
+}
+
+static void sd_error(const char *what, uint8_t code)
+{
+    char *p = put_str(msg, what);
+    p = put_str(p, " ERR ");
+    *put_hex(p, code) = 0;
+}
+
+/* Open NOTES.MD; on failure put the reason in msg and return $FF. */
+static uint8_t sd_open_notes(void)
+{
+    uint8_t fd;
+    closeall();
+    strcpy((char *)sector, FILE_NAME);
+    fd = sd_open((const char *)sector);
+    if (fd < 0xFD) return fd;
+    sd_error(fd == 0xFD ? "SD: SETNAME" : fd == 0xFE ? "SD: NO NOTES.MD" : "SD: OPEN NOTES.MD",
+             hyppo_geterror());
+    return 0xFF;
+}
+
 static void sd_save(void)
 {
     uint8_t fd;
-    uint32_t L = text_len(), pos = 0, written = 0;
-    uint16_t i;
-    closeall();
-    fd = open(FILE_NAME);
-    if (fd == 0xFF) {
-        set_msg("SD: NOTES.MD MISSING, PRE-CREATE IT");
+    uint32_t L = text_len(), pos = 0, written = 0, size = 0;
+    uint16_t i, n;
+    char *p;
+
+    /* Pass 1: measure the file (writefile cannot grow it). */
+    fd = sd_open_notes();
+    if (fd == 0xFF) return;
+    while ((n = hyppo_readfile()) != 0) size += n;
+    close(fd);
+    if (size == 0) {
+        set_msg("SD: NOTES.MD IS 0 BYTES, MAKE IT 64KB");
         return;
     }
-    for (;;) {
+    if (size < L) {
+        p = put_str(msg, "SD: NOTES.MD ");
+        p = put_u32(p, size);
+        p = put_str(p, " B, TEXT ");
+        p = put_u32(p, L);
+        put_str(p, " B")[0] = 0;
+        return;
+    }
+
+    /* Pass 2: overwrite it from the start, padding with spaces. */
+    fd = sd_open_notes();
+    if (fd == 0xFF) return;
+    while (written < size) {
         for (i = 0; i < 512; i++) sector[i] = (pos < L) ? char_at(pos++) : ' ';
         POKE(0xD689, PEEK(0xD689) | 0x80); /* SD buffer, not the floppy buffer */
         lcopy((uint32_t)sector, 0xFFD6E00UL, 512);
-        if (!hyppo_writefile()) break;
-        written += 512; /* keep going to pad the rest, clearing old text */
+        n = hyppo_writefile();
+        if (n == 0) break;
+        written += n;
     }
     close(fd);
-    if (written == 0) {
-        set_msg("SD: WRITE FAILED");
-    } else if (written < L) {
-        set_msg("SD: FILE TOO SMALL, TEXT CUT OFF");
-    } else {
-        dirty = 0;
-        set_msg("SAVED TO SD NOTES.MD");
+    if (written < size) {
+        sd_error("SD WRITE", hyppo_geterror());
+        p = msg + strlen(msg);
+        p = put_str(p, " AT ");
+        put_u32(p, written)[0] = 0;
+        return;
     }
+    dirty = 0;
+    p = put_str(msg, "SAVED TO SD NOTES.MD, ");
+    p = put_u32(p, L);
+    put_str(p, " B")[0] = 0;
 }
 
 static void sd_load(void)
@@ -604,12 +686,8 @@ static void sd_load(void)
     uint8_t fd, ok = 1;
     uint16_t n;
     uint32_t total = 0;
-    closeall();
-    fd = open(FILE_NAME);
-    if (fd == 0xFF) {
-        set_msg("SD: NOTES.MD NOT FOUND");
-        return;
-    }
+    fd = sd_open_notes();
+    if (fd == 0xFF) return;
     reset_buffer();
     for (;;) {
         n = hyppo_readfile();
@@ -631,6 +709,69 @@ static void sd_load(void)
     }
 }
 
+/* ---- RETURN with Markdown list continuation --------------------------
+ * If the current line starts (after any indent) with "* ", "- ", "+ " or
+ * "N. " (any number of digits), RETURN starts the next line with the same
+ * indent and marker ("N+1. " for numbered lists). RETURN on a line that
+ * holds only the marker removes it and leaves a blank line, which ends the
+ * list (so two RETURNs in a row exit the list).
+ */
+static void insert_str(const char *t)
+{
+    while (*t) insert_char((uint8_t)*t++);
+}
+
+static void do_return(void)
+{
+    uint32_t ls = line_start(gs), L = text_len(), p = ls, q, num = 0;
+    uint8_t ind = 0, nd = 0, c, mark = 0, k;
+    char tmp[12];
+    while (p < L && char_at(p) == ' ' && ind < 60) { ind++; p++; }
+    c = (p < L) ? char_at(p) : 0;
+    if ((c == '*' || c == '-' || c == '+') && p + 1 < L && char_at(p + 1) == ' ') {
+        mark = c;
+        p += 2;
+    } else {
+        while (p < L && nd < 9 && (c = char_at(p)) >= '0' && c <= '9') {
+            num = num * 10 + (uint8_t)(c - '0');
+            nd++;
+            p++;
+        }
+        if (nd && p + 1 < L && char_at(p) == '.' && char_at(p + 1) == ' ') {
+            mark = '.';
+            p += 2;
+        }
+    }
+    if (!mark || gs < p) { /* not a list line, or cursor inside the marker */
+        insert_char('\n');
+        return;
+    }
+    q = p;
+    while (q < L && char_at(q) != '\n') q++;
+    if (q == p && gs == p) { /* only the marker: remove it, end the list */
+        while (gs > ls) backspace();
+        return;
+    }
+    insert_char('\n');
+    for (k = 0; k < ind; k++) insert_char(' ');
+    if (mark == '.') {
+        *put_u32(tmp, num + 1) = 0;
+        insert_str(tmp);
+        insert_str(". ");
+    } else {
+        insert_char(mark);
+        insert_char(' ');
+    }
+}
+
+/* ESC, RUN/STOP or CTRL+Q: quit at once if saved, else ask once more. */
+static void try_quit(void)
+{
+    if (quit_armed || !dirty) system_reset();
+    quit_armed = 1;
+    set_msg("UNSAVED! ESC OR CTRL+Q AGAIN TO QUIT");
+}
+
 /* ---- Help / about screen --------------------------------------------- */
 static const char *const help_lines[] = {
     "MEGA#Markdown  proof of concept v0.1",
@@ -649,7 +790,10 @@ static const char *const help_lines[] = {
     "CLR (SHIFT+HOME)  top of document",
     "DEL backspace   INST delete right",
     "RETURN new line   TAB 4 spaces",
-    "File: NOTES.MD   ESC twice: quit",
+    "* or 1. list: RETURN adds the next",
+    "  marker, RETURN on an empty one ends",
+    "ESC or CTRL+Q quit (twice if unsaved)",
+    "File: NOTES.MD (SD: make it 64KB)",
     "",
     "Press any key to go back.",
     0};
@@ -705,6 +849,11 @@ int main(void)
         }
         need_redraw = 1;
         mod = PEEK(0xD611);
+        /* CTRL+Q gives $11, the same code as cursor down; the CTRL bit in
+         * $D611 tells them apart. RUN/STOP ($03) also quits, in case the
+         * host ESC key reaches the MEGA65 as RUN/STOP. */
+        if (k == 0x11 && (mod & 0x04)) k = 0x1B;
+        if (k == 0x03) k = 0x1B;
         if (k != 0x1B) quit_armed = 0;
         msg[0] = 0;
 
@@ -721,7 +870,7 @@ int main(void)
         case 0x93: gap_to(0); cur_line = 1; break;                /* CLR */
         case 0x14: backspace(); break;                            /* DEL */
         case 0x94: delete_forward(); break;                       /* INST */
-        case 0x0D: insert_char('\n'); break;                      /* RETURN */
+        case 0x0D: do_return(); break;                            /* RETURN */
         case 0x09: for (i = 0; i < TAB_WIDTH; i++) insert_char(' '); break;
         /* Commands. Each has a function key and a CTRL (or MEGA) key, so
          * they still work when the host (for example macOS media keys)
@@ -735,13 +884,7 @@ int main(void)
         case 0xF4: case 0x0C: floppy_load(); break;                    /* F4, CTRL+L */
         case 0xF5: case 0x02: sd_save(); break;                        /* F5, CTRL+B */
         case 0xF6: case 0x12: sd_load(); break;                        /* F6, CTRL+R */
-        case 0x1B:
-            if (quit_armed || !dirty) {
-                system_reset();
-            }
-            quit_armed = 1;
-            set_msg("UNSAVED! ESC AGAIN TO QUIT");
-            break;
+        case 0x1B: try_quit(); break;                                  /* ESC, CTRL+Q, RUN/STOP */
         default:
             if (k >= 32 && k <= 126) insert_char(k);
             break;

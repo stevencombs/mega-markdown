@@ -1,50 +1,76 @@
 ; Small assembly helpers for MEGA#Markdown (llvm-mos, 45GS02).
 
-; uint8_t hyppo_writefile(void)
-; Hyppo DOS trap $1C (writefile): writes the 512-byte SD sector buffer
-; ($FFD6E00) to the current sector of the currently open file, then
-; advances. Returns 1 when the carry flag says success, 0 otherwise
-; (including end of the existing file length).
+; uint16_t hyppo_writefile(void)
+; Hyppo DOS trap $1C (writefile, dos.asm in mega65-core): writes the 512-byte
+; SD sector buffer ($FFD6E00) over the current sector of the open file and
+; advances. It only overwrites sectors inside the file's existing length
+; (dos_updatereturnsize fails once the bytes remaining reach 0, so a 0-byte
+; file fails at once). Returns the number of file bytes that sector covered
+; (512, or less for the last sector), or 0 on failure / end of file.
 .global hyppo_writefile
 .section .text.hyppo_writefile,"ax",@progbits
 hyppo_writefile:
 	lda #$1C
 	sta $D640
 	clv
-	bcs hw_ok
-	lda #0
+	bcc hw_fail
+	txa
+	pha
+	tya
+	tax
+	pla
 	rts
-hw_ok:
-	lda #1
-	rts
-
-; void kernal_setbnk00(void)
-; KERNAL SETBNK ($FF6B): data and filename both in bank 0.
-.global kernal_setbnk00
-.section .text.kernal_setbnk00,"ax",@progbits
-kernal_setbnk00:
+hw_fail:
 	lda #0
 	ldx #0
-	jsr $FF6B
 	rts
 
-; void irq_off(void) / void irq_on(void)
-.global irq_off
-.section .text.irq_off,"ax",@progbits
-irq_off:
-	sei
-	rts
-.global irq_on
-.section .text.irq_on,"ax",@progbits
-irq_on:
-	cli
+; uint8_t hyppo_geterror(void): Hyppo trap $38 (geterrorcode), the last
+; DOS error code.
+.global hyppo_geterror
+.section .text.hyppo_geterror,"ax",@progbits
+hyppo_geterror:
+	lda #$38
+	sta $D640
+	clv
 	rts
 
-; void system_reset(void): jump through the reset vector.
-.global system_reset
-.section .text.system_reset,"ax",@progbits
-system_reset:
-	jmp ($FFFC)
+; uint8_t sd_open(const char *name)
+; setname ($2E) + findfile ($34) + openfile ($18), checking the carry after
+; each one. The mega65-libc open() does not check openfile's carry, so a
+; failed open (for example a 0-byte file with no cluster) came back as a
+; "file descriptor" and the write then failed. Returns the file descriptor,
+; or $FD (setname failed), $FE (findfile failed: no such file) or $FF
+; (openfile failed); call hyppo_geterror for the reason. The name must
+; start on a page boundary in the bottom 32 KB of bank 0: setname uses Y as
+; the page and ignores X (hypervisor_setup_copy_region in mega65-core).
+.global sd_open
+.section .text.sd_open,"ax",@progbits
+sd_open:
+	ldx __rc2
+	ldy __rc3
+	lda #$2E
+	sta $D640
+	clv
+	bcc so_fail_name
+	lda #$34
+	sta $D640
+	clv
+	bcc so_fail_find
+	lda #$18
+	sta $D640
+	clv
+	bcc so_fail_open
+	rts
+so_fail_name:
+	lda #$FD
+	rts
+so_fail_find:
+	lda #$FE
+	rts
+so_fail_open:
+	lda #$FF
+	rts
 
 ; uint16_t hyppo_readfile(void)
 ; Hyppo DOS trap $1A (readfile): reads the next sector of the open file
@@ -105,3 +131,40 @@ saved_01:
 	.byte 0
 saved_d030:
 	.byte 0
+
+; void kernal_setbnk00(void): KERNAL SETBNK ($FF6B) with A=0 (data bank)
+; and X=0 (file name bank).
+.global kernal_setbnk00
+.section .text.kernal_setbnk00,"ax",@progbits
+kernal_setbnk00:
+	lda #0
+	ldx #0
+	jmp $FF6B
+
+; void irq_off(void) / void irq_on(void)
+.global irq_off
+.section .text.irq_off,"ax",@progbits
+irq_off:
+	sei
+	rts
+
+.global irq_on
+.section .text.irq_on,"ax",@progbits
+irq_on:
+	cli
+	rts
+
+; void system_reset(void)
+; Put back the ROM mapping BASIC had (the llvm-mos start-up code hides the
+; ROM at $A000-$CFFF and the KERNAL reset code needs it), then reset through
+; the reset vector at $FFFC.
+.global system_reset
+.section .text.system_reset,"ax",@progbits
+system_reset:
+	sei
+	cld
+	lda #$3F
+	sta $01
+	lda #$64
+	sta $D030
+	jmp ($FFFC)
