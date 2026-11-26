@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - Format menu: wrap the selection in Markdown, prefix
+ * MEGA#Markdown v1.01 - Format menu: wrap the selection in Markdown, prefix
  * the selected lines, or insert a template at the cursor. Each command is
  * one undo step.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -78,4 +78,28 @@ __attribute__((noinline)) void format_ov(uint8_t c)
     gap_to(p + strlen(ph));
     mark = p;
     set_msg("TYPE TO REPLACE THE SELECTION");
+}
+
+/* CTRL+cursor keys (v1.01). With CTRL the keyboard gives $9D for cursor
+ * right and $91 for cursor down (the SHIFT codes); cursor left/up are
+ * right SHIFT + right/down on the C65 matrix, so a SHIFT bit in key_mod
+ * means left/up. back = 1: word back / top, 0: word forward / bottom. */
+static uint8_t is_word(uint8_t c)
+{
+    return (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z') || c == '_' || c > 127;
+}
+
+void ctrl_move_ov(uint8_t k, uint8_t back)
+{
+    uint32_t p = gs, L = text_len();
+    if (k == 0x91) {
+        p = back ? 0 : L;
+    } else if (back) {
+        while (p && !is_word(char_at(p - 1))) p--;
+        while (p && is_word(char_at(p - 1))) p--;
+    } else {
+        while (p < L && is_word(char_at(p))) p++;
+        while (p < L && !is_word(char_at(p))) p++;
+    }
+    gap_to(p);
 }

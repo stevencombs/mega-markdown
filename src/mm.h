@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - shared declarations.
+ * MEGA#Markdown v1.01 - shared declarations.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #ifndef MM_H
@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.0"
+#define MM_VERSION "1.01"
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -104,6 +104,9 @@ extern uint8_t th_bg, th_text, th_status, th_head, th_menu;
 #define COL_BAR  7     /* sprite highlight bar: yellow */
 #define NTHEMES 4
 void apply_theme(uint8_t t);
+void ctrl_move(uint8_t k, uint8_t back); /* CTRL+cursor: word / document jumps */
+void ctrl_move_ov(uint8_t k, uint8_t back); /* format.c (overlay) */
+void store_unpack(uint16_t len); /* sys.s: unpack the store into bank 1 */
 
 /* ---- Overlays (ld/link.ld, editor.c ovl_load) --------------------------
  * The PRG carries a store at $B800-$F6FF; main() copies it to bank 1
@@ -144,10 +147,10 @@ uint8_t sd_opendir(void);
 uint8_t sd_readdir(uint8_t fd);
 void sd_closedir(uint8_t fd);
 /* overlay entry points */
-void preview_ov(void);
+uint8_t preview_ov(uint8_t resume); /* 1 = open Preferences, then resume */
 void help_ov(uint8_t about);
 void splash_ov(uint8_t wait);
-void prefs_ov(void);
+void prefs_ov(uint8_t over_preview);
 uint8_t files_ov(uint8_t save_as);
 uint8_t unsaved_ov(void);
 uint8_t recover_ov(void);
@@ -225,6 +228,10 @@ void spr_bar(uint8_t x, uint8_t y, uint8_t w);   /* w = 0 hides it */
 void spr_pointer(uint16_t x, uint16_t y, uint8_t on);
 
 /* ---- keys ---------------------------------------------------------------*/
+/* get_key() keeps the modifiers held during the event (MODKEY, $D60A
+ * bits 0-6, MEGA65 User's Guide keyboard appendix): bit 0/1 SHIFT left/
+ * right, bit 2 CTRL, bit 3 MEGA. */
+extern uint8_t key_mod;
 uint8_t get_key(void);
 uint8_t wait_key(void);
 void flush_keys(void);
@@ -243,6 +250,7 @@ uint8_t mouse_poll(void);        /* 1 = left button newly pressed */
 uint8_t menu_run(uint8_t m, uint8_t by_mouse); /* returns a key / command or 0 */
 uint8_t menu_at(uint8_t col);    /* menu index under a menu-bar column, 0xFF none */
 void menu_bar_draw(void);
+void draw_frame(uint8_t x0, uint8_t y0, uint8_t w, uint8_t h);
 
 /* ---- format.c / preview.c ------------------------------------------------- */
 void format_cmd(uint8_t c);

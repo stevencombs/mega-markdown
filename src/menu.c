@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - menu bar, drop-down menus with a sprite highlight
+ * MEGA#Markdown v1.01 - menu bar, drop-down menus with a sprite highlight
  * bar, and the 1351 mouse.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
@@ -137,6 +137,26 @@ uint8_t menu_at(uint8_t col)
 
 static uint8_t bx, bw; /* open box: left column and width (with the frame) */
 
+/* A framed box (white inside, frame in the menu colour): the drop-down
+ * menus and the Preferences window (ui.c). */
+void draw_frame(uint8_t x0, uint8_t y0, uint8_t w, uint8_t h)
+{
+    uint8_t x, y, y1 = (uint8_t)(y0 + h - 1), x1 = (uint8_t)(x0 + w - 1);
+    for (y = y0; y <= y1; y++) {
+        for (x = x0; x <= x1; x++) cell(x, y, ' ', COL_TEXT);
+        cell(x0, y, G_VLINE, COL_MENU);
+        cell(x1, y, G_VLINE, COL_MENU);
+    }
+    for (x = (uint8_t)(x0 + 1); x < x1; x++) {
+        cell(x, y0, G_HLINE, COL_MENU);
+        cell(x, y1, G_HLINE, COL_MENU);
+    }
+    cell(x0, y0, G_TL, COL_MENU);
+    cell(x1, y0, G_TR, COL_MENU);
+    cell(x0, y1, G_BL, COL_MENU);
+    cell(x1, y1, G_BR, COL_MENU);
+}
+
 static void draw_box(uint8_t m)
 {
     const item_t *it = menus[m];
@@ -149,19 +169,7 @@ static void draw_box(uint8_t m)
     bw = (uint8_t)(w + 7); /* frame, space, label, 2+ spaces, shortcut (2), space, frame */
     bx = title_x[m] ? (uint8_t)(title_x[m] - 1) : 0;
     if (bx + bw > cols) bx = (uint8_t)(cols - bw);
-    for (y = 1; y <= n + 2; y++) {
-        for (x = 0; x < bw; x++) cell((uint8_t)(bx + x), y, ' ', COL_TEXT);
-        cell(bx, y, G_VLINE, COL_MENU);
-        cell((uint8_t)(bx + bw - 1), y, G_VLINE, COL_MENU);
-    }
-    for (x = 1; x < bw - 1; x++) {
-        cell((uint8_t)(bx + x), 1, G_HLINE, COL_MENU);
-        cell((uint8_t)(bx + x), (uint8_t)(n + 2), G_HLINE, COL_MENU);
-    }
-    cell(bx, 1, G_TL, COL_MENU);
-    cell((uint8_t)(bx + bw - 1), 1, G_TR, COL_MENU);
-    cell(bx, (uint8_t)(n + 2), G_BL, COL_MENU);
-    cell((uint8_t)(bx + bw - 1), (uint8_t)(n + 2), G_BR, COL_MENU);
+    draw_frame(bx, 1, bw, (uint8_t)(n + 2));
     for (i = 0; i < n; i++) {
         y = (uint8_t)(i + 2);
         x = (uint8_t)(bx + 2);
