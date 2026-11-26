@@ -4,7 +4,7 @@ MEGA#Markdown is a native long-form Markdown editor for the MEGA65, by retroComb
 
 ## Status
 
-Proof of concept (v0.1). Not ready for everyday use yet. See [docs/POC-NOTES.md](docs/POC-NOTES.md) for what works, the limits, and what still needs checking.
+v1.0 in progress. **Stage 1 (core editing engine) is done**: 20-step undo/redo, mark/copy/cut/paste, find & replace, go to line, heading outline, live word and character counts, on top of the proof of concept's word wrap, auto-lists, 40/80 columns and floppy/SD save. See [docs/V1-STAGE1-NOTES.md](docs/V1-STAGE1-NOTES.md). Stage 2 (menus, mouse, preview) and Stage 3 (preferences, themes, sounds, file browser) are next. The proof of concept notes are in [docs/POC-NOTES.md](docs/POC-NOTES.md).
 
 ## Target system
 
@@ -19,11 +19,17 @@ Like the C128 core for the MEGA65, the CAPS LOCK key sets the display width: key
 ## Keys
 
 - Help: CTRL+A (or F1)
-- 80/40: CTRL+W (or F7, MEGA+4)
+- 80/40: CAPS LOCK position, or CTRL+W / MEGA+4 / F7
+- Undo / redo: CTRL+Z / CTRL+Y (or MEGA+Z / MEGA+Y), 20 steps
+- Mark (start selection): CTRL+K; copy / cut / paste: CTRL+C / CTRL+X / CTRL+V (MEGA+ the same letters). With no selection, copy and cut take the whole line.
+- Find / find next: CTRL+F / CTRL+N. Replace: CTRL+E (Y, N, A = all, ESC)
+- Go to line: CTRL+G (`$` = end). Heading outline: CTRL+O
 - Save / load floppy: CTRL+D / CTRL+L (or F3 / F4)
 - Save / load SD: CTRL+B / CTRL+R (or F5 / F6). `NOTES.MD` must already exist on the card and be bigger than the text (for example 64 KB of spaces).
-- Quit: ESC or CTRL+Q (twice if unsaved)
-- Lists: start a line with `* `, `- ` or `1. `; RETURN adds the next marker, and RETURN on an empty marker ends the list.
+- Quit: ESC or CTRL+Q (twice if unsaved). ESC first clears a selection.
+- Lists: start a line with `* `, `- `, `+ ` or `1. `; RETURN adds the next marker, and RETURN on an empty marker ends the list.
+
+Full table: [docs/V1-STAGE1-NOTES.md](docs/V1-STAGE1-NOTES.md#keys).
 
 ## Screenshots
 
@@ -43,7 +49,7 @@ From Xemu (Open ROMs). More in [docs/POC-NOTES.md](docs/POC-NOTES.md#screenshots
 
 ## Build
 
-Run `bash build.sh` on Linux (x86-64; it fetches the Linux llvm-mos SDK) with `curl`, `git`, `cmake` and Python 3 (`pip install d64` for the D81 step). It produces `build/mega-markdown.prg` and `build/mega-markdown.d81`.
+Run `bash build.sh` on Linux (it builds one `.prg`, about 29 KB, plus a `.d81` copy) (x86-64; it fetches the Linux llvm-mos SDK) with `curl`, `git`, `cmake` and Python 3 (`pip install d64` for the D81 step). It produces `build/mega-markdown.prg` and `build/mega-markdown.d81`. Xemu tests: [tests/xemu/README.md](tests/xemu/README.md).
 
 ## AI-use disclosure
 
