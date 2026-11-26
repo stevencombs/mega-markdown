@@ -612,8 +612,8 @@ static const char *const help_lines[] = {
     "",
     "Tip: paypal.me/stevencombs",
     "",
-    "CAPS LOCK  switch 80 / 40 columns",
-    "F7  also switches (for Xemu)",
+    "CAPS LOCK down 80 col, up 40 col",
+    "F7  switches 80/40 (for Xemu)",
     "Cursor keys  move   HOME  line start",
     "CLR (SHIFT+HOME)  top of document",
     "DEL  backspace   INST  delete right",
@@ -635,9 +635,9 @@ static void show_help(void)
     wait_key();
 }
 
-static void toggle_columns(void)
+static void set_columns(uint8_t c)
 {
-    set_mode(cols == 80 ? 40 : 80);
+    set_mode(c);
     set_msg(cols == 80 ? "80 COLUMNS" : "40 COLUMNS");
     redraw();
 }
@@ -653,14 +653,16 @@ int main(void)
     reset_buffer();
     set_msg("F1 = HELP");
     caps_last = PEEK(0xD611) & 0x40;
+    if (!caps_last) set_mode(40); /* start in the mode the key is set to */
     redraw();
 
     for (;;) {
-        /* CAPS LOCK as the 40/80 key: toggle on every change of its state. */
+        /* CAPS LOCK as the 40/80 key, like the C128 core for the MEGA65:
+         * the key's position sets the mode (down = 80, up = 40). */
         caps_now = PEEK(0xD611) & 0x40;
         if (caps_now != caps_last) {
             caps_last = caps_now;
-            toggle_columns();
+            set_columns(caps_now ? 80 : 40);
         }
 
         k = get_key();
@@ -694,7 +696,7 @@ int main(void)
         case 0x0D: insert_char('\n'); break;                      /* RETURN */
         case 0x09: for (i = 0; i < TAB_WIDTH; i++) insert_char(' '); break;
         case 0xF1: show_help(); break;
-        case 0xF7: toggle_columns(); break; /* fallback: Xemu has no CAPS LOCK bit */
+        case 0xF7: set_columns(cols == 80 ? 40 : 80); break; /* fallback toggle: Xemu has no CAPS LOCK bit */
         case 0xF3: floppy_save(); break;
         case 0xF4: floppy_load(); break;
         case 0xF5: sd_save(); break;

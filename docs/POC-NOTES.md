@@ -22,7 +22,7 @@ Status: proof of concept, built and tested on Nov 25, 2026. Everything marked **
 - Typing, RETURN, DEL (backspace), INST (delete right, SHIFT+DEL), TAB (4 spaces).
 - Cursor keys in all four directions across wrapped rows, HOME (line start), CLR (SHIFT+HOME, top of document).
 - Scrolling through a long document (30 wrapped paragraphs, about 2,600 characters, typed without losing keys).
-- 80/40-column switching with **F7** (the Xemu fallback; see the 40/80 key section).
+- 80/40-column switching: starts in 40 columns in Xemu (CAPS LOCK reads as up, matching the C128 core), and **F7** switches to 80 and back (the Xemu fallback; see the 40/80 key section).
 - **SD card load and save of `NOTES.MD`** through Hyppo, as a round trip: load, edit, save, type junk, reload. This used Xemu's in-memory virtual SD card (`-virtsd`), so nothing was written to a real card.
 - Help screen (F1) with the publisher, MIT license, tip line and AI-use line.
 
@@ -44,10 +44,11 @@ Steven asked for the SHIFT LOCK key, like the C128 core's 40/80 key. Here is wha
 
 What the POC does:
 
-- The editor watches `$D611` bit 6 and switches between 80 and 40 columns **every time CAPS LOCK changes state** (press to latch down, press again to release). It starts in 80 columns whatever the key's position.
-- The C128 core instead ties the mode to the key's position (down means 80). The POC toggles on change so that F7 can also switch. This is a design choice to confirm with Steven.
+- The editor matches the C128 core: **the CAPS LOCK key's position sets the mode. Down (latched) = 80 columns, up (released) = 40 columns.** It reads the key at startup and starts in that mode, then follows the key whenever it changes.
+- Source for the mapping: in [eilers/c128Mega65 `CORE/vhdl/main.vhd`](https://github.com/eilers/c128Mega65/blob/main/CORE/vhdl/main.vhd), the 40/80 sense `d4080_sel_s` is active-low and commented "'1' = released (40 columns, ...)", and with the default "Caps Lock Key: 40/80" setting the real Caps Lock drives that sense. So released = 40 and down = 80, the same as a real C128's 40/80 DISPLAY key. **VERIFY** on real hardware that the key feels the same as in the C128 core.
+- **F7** flips the mode for Xemu. If you use F7 and then move CAPS LOCK, the key's new position wins.
 - Trade-off: CAPS LOCK normally makes the typing queue send capital letters (`matrix_to_ascii.vhdl` clears bit 5 for a-z when CAPS LOCK is on). The editor undoes that when SHIFT is not held, so letters still come out as typed and you use SHIFT for capitals. CAPS LOCK cannot also be used for capitals.
-- **F7** is a fallback toggle, because Xemu cannot send CAPS LOCK.
+- **F7** is a fallback toggle, because Xemu cannot send CAPS LOCK. In Xemu the key always reads as up, so the editor starts in 40 columns; press F7 for 80.
 - **VERIFY** on real hardware: the bit reads as expected, the case fix-up works, and the key feels right as a 40/80 key.
 
 ## Saving to the SD card (limits)
@@ -89,7 +90,7 @@ D81:
 
 To try SD saving, first put a pre-made `NOTES.MD` in the root of Xemu's SD card (with the SD card manager in M65Connect, `mega65_ftp`, or Xemu's own tools), then press F6 to load it and F5 to save.
 
-In Xemu, use **F7** for 80/40 (Xemu does not pass CAPS LOCK through). Xemu maps keys by position, so on a Mac keyboard some shifted symbols land on different keys than their printed labels.
+In Xemu the editor starts in 40 columns; use **F7** for 80/40 (Xemu does not pass CAPS LOCK through). On real hardware, CAPS LOCK down = 80 columns, up = 40. Xemu maps keys by position, so on a Mac keyboard some shifted symbols land on different keys than their printed labels.
 
 ## Build
 
