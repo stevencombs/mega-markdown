@@ -80,7 +80,7 @@ settle(1.5)
 d, gs = doc()
 check("typing reaches the buffer", d == "# Chapter One\n" + para + "\n", repr(d[:60]))
 rows = x.screen()
-wrapped = [rr.rstrip() for rr in rows[1:4]]
+wrapped = [rr.rstrip() for rr in rows[2:5]]  # row 0 = menu bar, row 1 = heading (Stage 2)
 ok = all(not w.startswith(" ") for w in wrapped if w) and " ".join(w for w in wrapped if w) == para
 check("40-col word wrap: no split words, no leading spaces", ok, " | ".join(wrapped))
 x.shot(OUT + "/s1-01-40col-wrap-left-edge.png")
@@ -129,7 +129,7 @@ settle()
 x.key("ctrl+o"); settle(1)
 scr = x.screen()
 x.shot(OUT + "/s1-02-heading-outline.png")
-heads = [l.strip() for l in scr[1:8] if l.strip()]
+heads = [l.strip() for l in scr[2:9] if l.strip()]  # row 0 = menu bar, row 1 = title (Stage 2)
 check("outline lists headings in order", heads[:4] == ["## Section A", "### Sub A1", "## Section B", "# Chapter One"], str(heads[:5]))
 x.key("Up", "Up", "Up", "Up", "Up"); x.key("Down", "Down"); x.key("Return"); settle()
 d, gs = doc()

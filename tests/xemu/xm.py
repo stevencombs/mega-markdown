@@ -31,7 +31,9 @@ class Xemu:
         sh("pkill -9 -f xemu-xmega65; sleep 1")
         self.port = random.randint(20000, 40000)
         args = ["xemu-xmega65", "-besure", "-fastboot", "-sdimg", self.sdimg,
-                "-rom", self.rom, "-uartmon", ":%d" % self.port, "-prg", self.prg]
+                "-rom", self.rom, "-uartmon", ":%d" % self.port]
+        if self.prg:  # Xemu injects the PRG and types RUN; None = plain boot
+            args += ["-prg", self.prg]
         if self.d81:
             args[1:1] = ["-8", self.d81]
         self.proc = subprocess.Popen(["timeout", "1200"] + args, env=ENV,
@@ -148,6 +150,23 @@ class Xemu:
             subprocess.run(["xdotool", "key", "--delay", str(delay)] + names[i:i + chunk], env=ENV)
             time.sleep(0.25)
         time.sleep(0.4)
+
+    def poke(self, addr, data):
+        """Write bytes through uartmon 's' (set memory)."""
+        self.mon("s%X %s" % (addr, " ".join("%02X" % b for b in data)))
+
+    def regs(self):
+        """CPU registers line from uartmon 'r' (PC first)."""
+        for line in self.mon("r").splitlines():
+            f = line.split()
+            if len(f) > 5 and re.match(r"^[0-9A-F]{4}$", f[0]):
+                return f
+        return []
+
+    def colours(self, row):
+        """Colour RAM bytes of one screen row."""
+        c = self.cols()
+        return self.peek(0xFF80000 + row * c, c)
 
     def shot(self, path):
         sh("import -window root /tmp/mm-raw.png && convert /tmp/mm-raw.png -crop 720x590+280+222 +repage PNG24:%s" % path)
