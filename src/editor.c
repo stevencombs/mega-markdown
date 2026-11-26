@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - the editor: display, cursor, lists, selection and
+ * MEGA#Markdown v1.01 - the editor: display, cursor, lists, selection and
  * clipboard, undo/redo keys, find & replace, go to line, heading outline,
  * status bar and the main loop.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -703,7 +703,7 @@ static void do_key(uint8_t k)
     case 0x15: case 0xD5: preview(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
     case 0xC9: format_cmd(CMD_ITAL); break;
-    case CMD_PREFS: ui(); prefs_ov(); apply_theme(prefs.theme); set_mode(cols); break;
+    case CMD_PREFS: ui(); prefs_ov(0); apply_theme(prefs.theme); set_mode(cols); break;
     case CMD_THEME:
         prefs.theme = (uint8_t)((prefs.theme + 1) % NTHEMES);
         apply_theme(prefs.theme);
@@ -772,13 +772,14 @@ int main(void)
      * start-up code never copies it there (it expects .data inside the
      * loaded PRG), so copy the initial values from the PRG image here. */
     memcpy(__data_start, __data_load_start, (uint16_t)__data_size);
-    /* The overlay/font store (loaded at $B800-$F6FF) goes to bank 1 first.
-     * The byte after the store is $5A only straight after a LOAD: a second
-     * RUN (or SYS) without reloading must not copy again, because the
-     * window ($B800-$CFFF) then holds the last overlay, not the store. */
-    if (lpeek((uint16_t)__store_end) == 0x5A) {
-        lcopy(STORE_VMA, STORE_BANK, (uint16_t)__store_end - STORE_VMA);
-        lpoke((uint16_t)__store_end, 0);
+    /* The overlay/font store (compressed at $B800 in the PRG) goes to bank 1
+     * first. The magic "MMZ" is there only straight after a LOAD: a second
+     * RUN (or SYS) without reloading must not unpack again, because the
+     * window ($B800-$CFFF) then holds the last overlay (packstore.py checks
+     * that no overlay starts with the magic). */
+    if (lpeek(STORE_VMA) == 'M' && lpeek(STORE_VMA + 1) == 'M' && lpeek(STORE_VMA + 2) == 'Z') {
+        store_unpack((uint16_t)__store_end - STORE_VMA);
+        lpoke(STORE_VMA, 0);
     }
     prefs_load();
     apply_theme(prefs.theme);
@@ -863,6 +864,12 @@ int main(void)
         if ((mod & 0x40) && !(mod & 0x03) && k >= 'A' && k <= 'Z') k = (uint8_t)(k + 32);
 
         if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_THEME)) continue; /* menu-only codes */
+        /* CTRL+cursor keys: word left/right, top/bottom of the document */
+        if ((key_mod & 0x04) && (k == 0x9D || k == 0x91)) {
+            undo_break();
+            ctrl_move(k, key_mod & 0x03);
+            continue;
+        }
         do_key(k);
     }
     return 0;
