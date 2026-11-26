@@ -1,0 +1,16 @@
+# Build output
+build/
+*.o
+*.elf
+*.map
+*.prg
+*.d81
+
+# Toolchain downloads
+/toolchain/
+/llvm-mos/
+
+# Editor and OS cruft
+.DS_Store
+*.swp
+*~
