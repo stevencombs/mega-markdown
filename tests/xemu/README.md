@@ -19,7 +19,7 @@ python3 tests/xemu/stage1_test.py build/mega-markdown.prg build/mega-markdown.pr
 `poc_fix_test.py` covers the two PoC v0.1 fixes (40-column left edge and the
 line counter).
 
-## v1.01 suite
+## v1.01 / v1.02 suite
 
 ```sh
 # sd.img = 64 KB NOTES.MD in root (the test adds README.TXT with mcopy);
@@ -28,12 +28,16 @@ python3 tests/xemu/v101_test.py build/mega-markdown.prg build/mega-markdown.prg.
     out/ sd.img data.d81
 ```
 
-`v101_test.py` checks the six v1.01 changes: CTRL+LEFT/RIGHT word jumps and
-CTRL+UP/DOWN document jumps (word starts and `gs` read back), the `.md only`
-filter (M) on floppy and SD, the MEGA-key glyph bytes in the font and in the
-menus, the About page (`retroCombs.com`, `1.01`), SID sounds On by default,
-and the Preferences window over the editor and the preview (frame cells,
-the text around it, live theme colours, screen restored on ESC, 40 columns).
+`v101_test.py` checks the v1.01 and v1.02 changes: MEGA+LEFT/RIGHT word jumps
+and MEGA+UP/DOWN document jumps (v1.02; CTRL+cursor no longer jumps; Xemu
+sends MEGA for the host Alt key), the File Open selector as a framed window
+over the editor (frame, header, hint row, text around it, ESC restores it,
+80 and 40 columns) with the `.md only` filter (M) on floppy and SD, the
+MEGA-key glyph bytes in the font and in the menus, the About page
+(`retroCombs.com`, `1.02`), SID sounds On by default, the Preferences window
+over the editor and the preview, and the v1.02 Line numbers gutter (numbers
+on first rows, blank on wrapped rows, wrap at 75 / 35, cursor and Go to line
+alignment, scrolling, live toggle behind the Prefs window).
 Run `v1_full_test.py`, `stage1_test.py` and `stage2_test.py` as well.
 
 ## v1.0 suite

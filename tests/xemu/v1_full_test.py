@@ -1,4 +1,4 @@
-"""MEGA#Markdown v1.0/v1.01 Stage 3 end-to-end test in Xemu: loading screen
+"""MEGA#Markdown v1.0/v1.01/v1.02 Stage 3 end-to-end test in Xemu: loading screen
 (80-column balanced rainbow strips, start-up and Help > About), Preferences
 (4 editor themes, preview themes, status bar toggles, line endings, SID
 sounds, autosave interval, MM.CFG save + load at start-up), RTC date and
@@ -24,10 +24,10 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-TITLE = "MEGA#Markdown v1.01"
+TITLE = "MEGA#Markdown v1.02"
 results = []
 P_THEME, P_PTHEME, P_CRLF, P_AS, P_ASMIN, P_SOUND, P_SPLASH = 1, 2, 3, 4, 5, 6, 7
-P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI = 8, 9, 10, 11, 12, 13
+P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI, P_LNUM = 8, 9, 10, 11, 12, 13, 14
 
 
 def check(name, cond, info=""):
@@ -113,8 +113,23 @@ def rtc():
     return b
 
 
+
+# v1.02: the file selector is a framed window (rows 3-20): 56 wide in 80
+# columns, 38 in 40; header on row 4, files on rows 5-17.
+FW_Y = 3
+
+
+def fw_x():
+    return (x.cols() - (56 if x.cols() == 80 else 38)) // 2
+
+
+def fw_names(rows):
+    fx = fw_x()
+    w = 56 if x.cols() == 80 else 38
+    return [r[fx + 1:fx + w - 1].strip() for r in rows[FW_Y + 2:FW_Y + 15] if r[fx + 1:fx + w - 1].strip()]
+
 x.start()
-check("v1.01 starts (menu bar + status bar)", "File" in x.screen()[0] and x.status().strip() != "", x.status().strip())
+check("v1.02 starts (menu bar + status bar)", "File" in x.screen()[0] and x.status().strip() != "", x.status().strip())
 for _ in range(3):  # a key right after start-up can be missed: retry
     x.key("ctrl+w"); settle(1.5)
     if x.cols() == 80:
@@ -252,7 +267,7 @@ check("Discard + New gives an empty UNTITLED.MD", doc() == "" and cname() == "UN
 x.type("Line one\nLine two\n"); settle(1)
 menu(0, 3)
 x.key("f"); settle(6)
-check("Save as lists the floppy", find_row("FLOPPY (UNIT 8)") == 1 and find_row("MEGA-MARKDOWN") > 0)
+check("Save as lists the floppy (v1.02 window)", find_row("FLOPPY (UNIT 8)") == FW_Y + 1 and find_row("MEGA-MARKDOWN") > 0)
 x.key("n"); settle(0.5)
 for _ in range(12):
     x.key("BackSpace", gap=0.08)
@@ -280,15 +295,16 @@ menu(0, 1)
 x.key("d"); settle(0.8)
 x.key("f"); settle(6)
 rows = x.screen()
-names = [r.strip() for r in rows[3:23] if r.strip()]
+names = fw_names(rows)
 check("floppy browser lists the D81 directory", "LF.MD" in names and "CRLF.MD" in names and "MEGA-MARKDOWN" in names, names)
 r_md = find_row("CRLF.MD", rows)
 r_prg = find_row("MEGA-MARKDOWN", rows)
-check(".md files highlighted", (x.colours(r_md)[2] & 15) == u8("th_head") and (x.colours(r_prg)[2] & 15) == u8("th_text"),
-      "md=%d prg=%d" % (x.colours(r_md)[2] & 15, x.colours(r_prg)[2] & 15))
+FX = fw_x()
+check(".md files highlighted", (x.colours(r_md)[FX + 2] & 15) == u8("th_head") and (x.colours(r_prg)[FX + 2] & 15) == u8("th_text"),
+      "md=%d prg=%d" % (x.colours(r_md)[FX + 2] & 15, x.colours(r_prg)[FX + 2] & 15))
 x.shot(os.path.join(OUT, "v1-07-file-browser-floppy.png"))
-sel_row = [i for i in range(3, 23) if raw(i)[2] & 0x80]
-for _ in range(r_md - (sel_row[0] if sel_row else 3)):
+sel_row = [i for i in range(FW_Y + 2, FW_Y + 15) if raw(i)[FX + 2] & 0x80]
+for _ in range(r_md - (sel_row[0] if sel_row else FW_Y + 2)):
     x.key("Down"); settle(0.15)
 x.key("Return"); settle(9)
 d = doc()
@@ -299,11 +315,12 @@ check("file name now CRLF.MD, saved", cname() == "CRLF.MD" and u8("dirty") == 0)
 menu(0, 1)
 x.key("s"); settle(2)
 rows = x.screen()
-check("SD browser lists NOTES.MD", find_row("SD CARD", rows) == 1 and find_row("NOTES.MD", rows) > 0, [r.strip() for r in rows[1:6]])
+check("SD browser lists NOTES.MD", find_row("SD CARD", rows) == FW_Y + 1 and "NOTES.MD" in fw_names(rows), [r.strip() for r in rows[3:8]])
 x.shot(os.path.join(OUT, "v1-08-file-browser-sd.png"))
 r_n = find_row("NOTES.MD", rows)
-sel_row = [i for i in range(3, 23) if raw(i)[2] & 0x80]
-for _ in range(r_n - (sel_row[0] if sel_row else 3)):
+FX = fw_x()
+sel_row = [i for i in range(FW_Y + 2, FW_Y + 15) if raw(i)[FX + 2] & 0x80]
+for _ in range(r_n - (sel_row[0] if sel_row else FW_Y + 2)):
     x.key("Down"); settle(0.15)
 x.key("Return"); settle(3)
 check("Open NOTES.MD from SD", "LOADED FROM SD" in x.status() and u8("cur_dev") == 1 and cname() == "NOTES.MD", x.status().strip())
@@ -317,8 +334,10 @@ check("line endings back to LF", u8("prefs", P_CRLF) == 0)
 prefs_change(0, 2)            # Retro Amber
 prefs_change(4, 4, "Left")    # 5 -> 1 minute
 check("autosave interval 1 min", u8("prefs", P_ASMIN) == 1)
+prefs_change(13, 1)           # v1.02: Line numbers On, saved in MM.CFG
+check("Line numbers On in Prefs", u8("prefs", P_LNUM) == 1 and u8("gut") == 5)
 prefs_open()
-for _ in range(13):
+for _ in range(14):   # v1.02: Line numbers is item 13, Save item 14
     x.key("Down"); settle(0.1)
 x.key("Return"); settle(7)
 st = x.status()
@@ -389,6 +408,7 @@ x.shot(os.path.join(OUT, "v1-11-recovery-prompt.png"))
 x.key("y"); settle(1.5)
 check("recovered text matches the autosave", doc() == as_doc and u8("dirty") == 1, repr(doc()[:40]))
 check("MM.CFG loaded at start-up (Retro Amber, 1 min)", u8("prefs", P_THEME) == 2 and u8("prefs", P_ASMIN) == 1 and vic(0x21) & 15 == 0)
+check("MM.CFG keeps Line numbers On across a restart (v1.02)", u8("prefs", P_LNUM) == 1 and u8("gut") == 5, u8("prefs", P_LNUM))
 prg = open(PRG, "rb").read()
 end = sym["__store_end"]          # end of the unpacked store image
 zend = 0x2001 + len(prg) - 2      # end of the compressed store in the PRG
@@ -441,7 +461,7 @@ with DiskImage(D81) as img:
 check("floppy LF.MD bytes use LF only", files[b"LF.MD"] == b"Line one\nLine two\n", repr(files[b"LF.MD"]))
 check("floppy CRLF.MD bytes use CR LF", files[b"CRLF.MD"] == b"Line one\r\nLine two\r\n", repr(files[b"CRLF.MD"]))
 cfg = files[b"MM.CFG"]
-check("MM.CFG on floppy: 14 bytes, magic $A7, theme Retro Amber", cfg is not None and len(cfg) == 14 and cfg[0] == 0xA7 and cfg[1] == 2, repr(cfg))
+check("MM.CFG on floppy: 15 bytes (v1.02), magic $A7, theme Retro Amber, line numbers On", cfg is not None and len(cfg) == 15 and cfg[0] == 0xA7 and cfg[1] == 2 and cfg[14] == 1, repr(cfg))
 tmp = "/tmp/mm-v1-notes.md"
 subprocess.run(["mcopy", "-o", "-i", SD + "@@%d" % (2048 * 512), "::NOTES.MD", tmp], capture_output=True)
 sdb = open(tmp, "rb").read() if os.path.exists(tmp) else b""

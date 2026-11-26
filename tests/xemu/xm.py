@@ -170,7 +170,8 @@ class Xemu:
         return self.peek(0xFF80000 + row * c, c)
 
     def shot(self, path):
-        sh("import -window root /tmp/mm-raw.png && convert /tmp/mm-raw.png -crop 720x590+280+222 +repage PNG24:%s" % path)
+        raw = "/tmp/mm-raw%s.png" % DISPLAY.replace(":", "-")   # one per display (parallel runs)
+        sh("import -window root %s && convert %s -crop 720x590+280+222 +repage PNG24:%s" % (raw, raw, path))
 
     def stop(self):
         try:

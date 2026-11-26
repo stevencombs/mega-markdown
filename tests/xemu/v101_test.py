@@ -1,15 +1,22 @@
-"""MEGA#Markdown v1.01 end-to-end test in Xemu, one block per v1.01 change:
+"""MEGA#Markdown v1.01/v1.02 end-to-end test in Xemu, one block per change:
 
-1. CTRL+RIGHT / CTRL+LEFT word jumps (spaces, punctuation, new lines) and
-   CTRL+DOWN / CTRL+UP to the bottom / top of the document (CTRL+Q still
-   quits; CTRL+DOWN must not).
-2. File Open selector: M toggles ".md only" on the floppy and the SD card;
-   RETURN on a filtered list opens the right file.
+1. MEGA+RIGHT / MEGA+LEFT word jumps (spaces, punctuation, new lines) and
+   MEGA+DOWN / MEGA+UP to the bottom / top of the document (v1.02; CTRL+
+   cursor no longer jumps, CTRL+Q still quits). Xemu sends MEGA for the
+   host Alt key; MEGA is bit 3 ($08) of MODKEY ($D60A / $D611).
+2. File Open selector (v1.02: a framed window over the editor, like
+   Preferences): M toggles ".md only" on the floppy and the SD card;
+   RETURN on a filtered list opens the right file; ESC restores the editor;
+   80 and 40 columns.
 3. The single-colour MEGA-key glyph (font slot 1) in the drop-down menus.
-4. About page: retroCombs.com and version 1.01 (loading screen too).
+4. About page: retroCombs.com and version 1.02 (loading screen too).
 5. SID sounds On by default.
 6. Preferences as a framed window over the editor and over the preview,
    with live theme changes behind it, restored on ESC; 80 and 40 columns.
+7. v1.02 Line numbers (Preferences, default Off): a 5-column gutter with
+   the logical line number on the first row of each line and a blank
+   gutter on wrapped rows; wrap at 75 / 35 columns; cursor, Go to line and
+   scrolling line up with the numbers; live behind the Prefs window.
 
 usage: v101_test.py <prg> <elf> <outdir> <sd.img> <data.d81>
 sd.img: a 64 KB NOTES.MD in the root (the test adds README.TXT with mtools);
@@ -28,8 +35,8 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-VER = "1.01"
-P_THEME, P_PTHEME, P_SOUND = 1, 2, 6
+VER = "1.02"
+P_THEME, P_PTHEME, P_SOUND, P_LNUM = 1, 2, 6, 14
 results = []
 
 
@@ -101,7 +108,7 @@ def zoom(src, dst, geom):
 
 def pw(cols):
     w = 48 if cols == 80 else 38
-    return (cols - w) // 2, w, 3, 18   # x, width, y, height (PW_Y = 1 + (23 - 18) / 2)
+    return (cols - w) // 2, w, 3, 19   # x, width, y, height (v1.02: 15 items; PW_Y = 1 + (23 - 19) / 2)
 
 
 def frame_ok(cols):
@@ -111,8 +118,33 @@ def frame_ok(cols):
             and "PREFERENCES" in x.screen()[py])
 
 
+def fw(cols=None):
+    c = cols or x.cols()
+    w = 56 if c == 80 else 38
+    return (c - w) // 2, w, 3, 18   # x, width, y, height of the file window (v1.02)
+
+
+def fw_inner(row, rows=None):
+    rows = rows or x.screen()
+    fx, w, fy, h = fw()
+    return rows[row][fx + 1:fx + w - 1]
+
+
+def fw_names(rows=None):
+    rows = rows or x.screen()
+    fx, w, fy, h = fw()
+    return [fw_inner(y, rows).strip() for y in range(fy + 2, fy + h - 3) if fw_inner(y, rows).strip()]
+
+
+def fw_frame_ok(cols, title):
+    fx, w, fy, h = fw(cols)
+    top, bot = raw(fy), raw(fy + h - 1)
+    return (top[fx] == 0x04 and top[fx + w - 1] == 0x05 and bot[fx] == 0x06 and bot[fx + w - 1] == 0x07
+            and title in x.screen()[fy])
+
+
 x.start()
-check("v1.01 starts", "File" in x.screen()[0], x.status().strip())
+check("v%s starts" % VER, "File" in x.screen()[0], x.status().strip())
 for _ in range(3):
     x.key("ctrl+w"); settle(1.5)
     if x.cols() == 80:
@@ -126,31 +158,35 @@ x.type("alpha beta, gamma\ndelta epsilon"); settle(1.0)
 n1 = u8("snd_n")
 check("5. typing ticks play by default", (n1 - n0) & 255 >= 25, "snd_n %d -> %d" % (n0, n1))
 
-# ------------------------------------------------------------------ 1. CTRL + cursor keys
+# ------------------------------------------------------------------ 1. MEGA + cursor keys
 T = "alpha beta, gamma\ndelta epsilon"
 check("1. text typed", doc() == T, repr(doc()))
 x.key("shift+Home"); settle(0.5)
 check("1. CLR to the top", u32("gs") == 0)
 seq = []
 for _ in range(5):
-    x.key("ctrl+Right"); settle(0.35)
+    x.key("alt+Right"); settle(0.35)
     seq.append(u32("gs"))
-check("1. CTRL+RIGHT: word starts 6, 12 (after ', '), 18 (next line), 24, end 31", seq == [6, 12, 18, 24, 31], seq)
-check("1. CTRL+RIGHT across the new line updates the line number", u8("cur_line") == 2, u8("cur_line"))
+check("1. MEGA+RIGHT: word starts 6, 12 (after ', '), 18 (next line), 24, end 31", seq == [6, 12, 18, 24, 31], seq)
+check("1. MEGA+RIGHT across the new line updates the line number", u8("cur_line") == 2, u8("cur_line"))
 seq = []
 for _ in range(5):
-    x.key("ctrl+Left"); settle(0.35)
+    x.key("alt+Left"); settle(0.35)
     seq.append(u32("gs"))
-check("1. CTRL+LEFT: back 24, 18, 12, 6, 0", seq == [24, 18, 12, 6, 0], seq)
-x.key("ctrl+Left"); settle(0.3)
-check("1. CTRL+LEFT at the top stays at 0", u32("gs") == 0)
-x.key("ctrl+Down"); settle(0.5)
-check("1. CTRL+DOWN: bottom of the document", u32("gs") == len(T) and u8("cur_line") == 2, u32("gs"))
-check("1. CTRL+DOWN does not quit (no prompt) and does not edit", "UNSAVED" not in x.status() and doc() == T, x.status().strip())
-x.key("ctrl+Up"); settle(0.5)
-check("1. CTRL+UP: top of the document", u32("gs") == 0 and u8("cur_line") == 1, u32("gs"))
+check("1. MEGA+LEFT: back 24, 18, 12, 6, 0", seq == [24, 18, 12, 6, 0], seq)
+x.key("alt+Left"); settle(0.3)
+check("1. MEGA+LEFT at the top stays at 0", u32("gs") == 0)
+x.key("alt+Down"); settle(0.5)
+check("1. MEGA+DOWN: bottom of the document", u32("gs") == len(T) and u8("cur_line") == 2, u32("gs"))
+check("1. MEGA+DOWN does not quit (no prompt) and does not edit", "UNSAVED" not in x.status() and doc() == T, x.status().strip())
+x.key("alt+Up"); settle(0.5)
+check("1. MEGA+UP: top of the document", u32("gs") == 0 and u8("cur_line") == 1, u32("gs"))
 x.key("Right", "Right"); settle(0.3)
 check("1. plain cursor keys unchanged", u32("gs") == 2)
+x.key("ctrl+Right"); settle(0.4)
+check("1. CTRL+RIGHT no longer jumps a word (v1.02)", u32("gs") != 6 and doc() == T, u32("gs"))
+x.key("ctrl+Down"); settle(0.4)
+check("1. CTRL+DOWN no longer jumps to the end (v1.02)", u32("gs") != len(T) and doc() == T, u32("gs"))
 x.key("ctrl+q"); settle(0.8)
 check("1. CTRL+Q still quits (asks about unsaved text)", "UNSAVED" in x.status(), x.status().strip())
 x.key("c"); settle(0.8)
@@ -194,17 +230,17 @@ x.key("space"); settle(1.0)
 check("4. status bar shows version %s" % VER, ("MEGA#Markdown " + VER) in x.status(), x.status().strip())
 
 # ------------------------------------------------------------------ 6. Preferences window over the editor
-x.key("ctrl+Down"); settle(0.3)
+x.key("alt+Down"); settle(0.3)
 lines = "".join("\nLine %02d behind the window: the quick brown fox jumps over the lazy dog" % i for i in range(1, 24))
 x.type(lines); settle(1.5)
-x.key("ctrl+Up"); settle(1.0)
+x.key("alt+Up"); settle(1.0)
 before = x.screen()
 st_before = x.status()
 menu(4, 0); settle(0.8)
 rows = x.screen()
 px, w, py, h = pw(80)
 check("6. Prefs window frame over the editor (80 col, %d wide, rows %d-%d)" % (w, py, py + h - 1), frame_ok(80))
-check("6. editor text still visible above / below the window", rows[1] == before[1] and rows[2] == before[2] and rows[21] == before[21] and rows[23] == before[23])
+check("6. editor text still visible above / below the window", rows[1] == before[1] and rows[2] == before[2] and rows[22] == before[22] and rows[23] == before[23])
 check("6. editor text still visible left / right of the window", all(rows[y][:px] == before[y][:px] and rows[y][px + w:] == before[y][px + w:] for y in range(3, 21)))
 check("6. editor status bar stays visible", x.status() == st_before, x.status().strip())
 check("6. window lists the settings inside the frame", all(find_row(t, rows) in range(py + 1, py + h - 1) for t in ("Editor theme", "SID sounds", "Status: filename", "Save preferences")))
@@ -245,8 +281,8 @@ x.key("Left"); settle(1.0)
 x.key("Escape"); settle(1.5)
 rows = x.screen()
 check("6. ESC returns to the preview at the same place", rows[1:24] == pv[1:24] and "PREFERENCES" not in "".join(rows))
-x.key("ctrl+Down"); settle(0.8)
-check("1. CTRL+DOWN in the preview stays in the preview", find_row("Preview heading") < 0 or "File" in x.screen()[0])
+x.key("alt+Down"); settle(0.8)
+check("1. MEGA+DOWN in the preview stays in the preview", find_row("Preview heading") < 0 or "File" in x.screen()[0])
 x.key("Escape"); settle(1.2)
 check("back to the editor after the preview", find_row("# Preview heading") >= 0 and vic(0x21) & 15 == 6)
 
@@ -278,37 +314,188 @@ for _ in range(12):
     x.key("BackSpace", gap=0.08)
 x.type("ZED.MD"); x.key("Return"); settle(8)
 check("2. saved ZED.MD to floppy for the filter test", "SAVED TO FLOPPY" in x.status() and cname() == "ZED.MD", x.status().strip())
+x.key("alt+Up"); settle(0.8)
+before = x.screen()
 menu(0, 1)                         # Open
 x.key("f"); settle(6)
 rows = x.screen()
-names = [r.strip() for r in rows[3:23] if r.strip()]
+fx, w, fy, h = fw(80)
+names = fw_names(rows)
+check("2. File Open is a framed window over the editor (80 col, %d wide, rows %d-%d)" % (w, fy, fy + h - 1), fw_frame_ok(80, "OPEN FILE"), rows[fy])
+check("2. editor text visible above / below the file window", rows[1] == before[1] and rows[2] == before[2] and rows[21] == before[21] and rows[23] == before[23])
+check("2. editor text visible left / right of the file window", all(rows[y][:fx] == before[y][:fx] and rows[y][fx + w:] == before[y][fx + w:] for y in range(3, 21)))
 check("2. floppy list (all files): MEGA-MARKDOWN and ZED.MD", "MEGA-MARKDOWN" in names and "ZED.MD" in names, names)
-check("2. header shows .md only: Off", "[.md only: Off]" in rows[1], rows[1].strip())
-check("2. bottom bar shows the M key", "M .md only" in x.status(), x.status().strip())
+check("2. window header: FLOPPY (UNIT 8) + .md only: Off", fw_inner(fy + 1, rows).strip().startswith("FLOPPY (UNIT 8)") and "[.md only: Off]" in fw_inner(fy + 1, rows), fw_inner(fy + 1, rows).strip())
+hint = fw_inner(fy + h - 2, rows).strip()
+check("2. hint row inside the window", hint == "UP/DOWN choose  RETURN open  M .md only  ESC cancel", hint)
+sel = [i for i in range(fy + 2, fy + h - 3) if raw(i)[fx + 2] & 0x80]
+check("2. highlight bar spans the window inside only", len(sel) == 1 and all(raw(sel[0])[fx + i] & 0x80 for i in range(1, w - 1)) and not raw(sel[0])[fx] & 0x80 and not raw(sel[0])[fx + w] & 0x80, sel)
 x.key("m"); settle(1.0)
 rows = x.screen()
-names = [r.strip() for r in rows[3:23] if r.strip()]
+names = fw_names(rows)
 check("2. M: only .md files (floppy)", names == ["ZED.MD"], names)
-check("2. header shows .md only: On", "[.md only: On]" in rows[1], rows[1].strip())
-x.shot(os.path.join(OUT, "v101-06-file-open-md-only-floppy.png"))
+check("2. header shows .md only: On", "[.md only: On]" in fw_inner(fy + 1, rows), fw_inner(fy + 1, rows).strip())
+check("2. editor text still around the window after M", all(rows[y][:fx] == before[y][:fx] for y in range(3, 21)))
+x.shot(os.path.join(OUT, "v102-01-file-window-floppy-md-only.png"))
 x.key("m"); settle(1.0)
-names = [r.strip() for r in x.screen()[3:23] if r.strip()]
+names = fw_names()
 check("2. M again: all files back", "MEGA-MARKDOWN" in names and "ZED.MD" in names, names)
+x.key("Escape"); settle(1.5)
+after = x.screen()
+check("2. ESC closes the file window and restores the editor", after[1:24] == before[1:24] and "OPEN FILE" not in "".join(after), after[3].strip())
+menu(0, 1)
+x.key("f"); settle(6)
 x.key("m"); settle(1.0)
 x.key("Return"); settle(9)
-check("2. RETURN on the filtered list opens ZED.MD", cname() == "ZED.MD" and "LOADED" in x.status(), x.status().strip())
-menu(0, 1)
-x.key("s"); settle(2.5)
 rows = x.screen()
-names = [r.strip() for r in rows[3:23] if r.strip()]
-check("2. SD list keeps the filter for the session: only NOTES.MD", names == ["NOTES.MD"] and "[.md only: On]" in rows[1], names)
-x.shot(os.path.join(OUT, "v101-06b-file-open-md-only-sd.png"))
+check("2. RETURN on the filtered list opens ZED.MD", cname() == "ZED.MD" and "LOADED" in x.status(), x.status().strip())
+check("2. window gone after opening a file", "OPEN FILE" not in "".join(rows) and "[.md only" not in "".join(rows))
+x.type("# ZED notes\n" + "".join("Background line %02d of the document behind the file window, more text here\n" % i for i in range(1, 22)))
+settle(1.5)
+x.key("alt+Up"); settle(1.0)
+before = x.screen()
+menu(0, 1)
+check("2. Open on the edited ZED.MD asks about unsaved text first", "UNSAVED" in x.status(), x.status().strip())
+x.key("s"); settle(10)             # save ZED.MD (floppy), then the device prompt
+x.key("s"); settle(3)              # SD card
+rows = x.screen()
+names = fw_names(rows)
+check("2. SD window keeps the filter for the session: only NOTES.MD", names == ["NOTES.MD"] and "[.md only: On]" in fw_inner(fy + 1, rows), names)
+check("2. SD window header: SD CARD", fw_inner(fy + 1, rows).strip().startswith("SD CARD") and fw_frame_ok(80, "OPEN FILE"), fw_inner(fy + 1, rows).strip())
+check("2. SD: header filter column lines up with the floppy header", fw_inner(fy + 1, rows).index("[.md") == 22, fw_inner(fy + 1, rows))
+check("2. document text visible around the SD window", rows[1] == before[1] and rows[2] == before[2] and rows[22] == before[22]
+      and all(rows[y][:fx] == before[y][:fx] and rows[y][fx + w:] == before[y][fx + w:] for y in range(3, 21)))
+x.shot(os.path.join(OUT, "v102-02-file-window-sd-md-only.png"))
 x.key("m"); settle(1.0)
-names = [r.strip() for r in x.screen()[3:23] if r.strip()]
+names = fw_names()
 check("2. SD: M shows README.TXT too", "README.TXT" in names and "NOTES.MD" in names, names)
-x.shot(os.path.join(OUT, "v101-06c-file-open-all-sd.png"))
-x.key("Escape"); settle(0.8)
-check("2. ESC closes the selector", "File" in x.screen()[0] and cname() == "ZED.MD")
+x.shot(os.path.join(OUT, "v102-03-file-window-sd-all.png"))
+x.key("Escape"); settle(1.5)
+after = x.screen()
+check("2. ESC closes the SD window and restores the document", after[1:24] == before[1:24] and cname() == "ZED.MD", after[3].strip())
+
+# ------------------------------------------------------------------ 2. file window in 40 columns
+for _ in range(3):
+    x.key("ctrl+w"); settle(1.5)
+    if x.cols() == 40:
+        break
+check("40 columns (file window)", x.cols() == 40)
+before = x.screen()
+menu(0, 1)
+x.key("s"); settle(3)
+x.key("m"); settle(1.0)
+rows = x.screen()
+fx, w, fy, h = fw(40)
+check("2. 40 col: file window frame at columns %d and %d" % (fx, fx + w - 1), fw_frame_ok(40, "OPEN FILE"), rows[fy])
+check("2. 40 col: header fits inside the frame", fw_inner(fy + 1, rows).strip() == "SD CARD         [.md only: On]", fw_inner(fy + 1, rows))
+check("2. 40 col: hint row fits inside the frame", fw_inner(fy + h - 2, rows).strip() == "UP/DN RETURN open M .md only ESC", fw_inner(fy + h - 2, rows))
+check("2. 40 col: only NOTES.MD listed", fw_names(rows) == ["NOTES.MD"], fw_names(rows))
+check("2. 40 col: document visible in the margins and above / below", rows[1] == before[1] and rows[22] == before[22]
+      and all(rows[y][:fx] == before[y][:fx] and rows[y][fx + w:] == before[y][fx + w:] for y in range(3, 21)))
+x.shot(os.path.join(OUT, "v102-04-file-window-40col-sd-md-only.png"))
+x.key("Escape"); settle(1.5)
+check("2. 40 col: ESC restores the document", x.screen()[1:24] == before[1:24])
+for _ in range(3):
+    x.key("ctrl+w"); settle(1.5)
+    if x.cols() == 80:
+        break
+check("2. ESC leaves the selector with ZED.MD still open", "File" in x.screen()[0] and cname() == "ZED.MD")
+
+# ------------------------------------------------------------------ 7. Line numbers (v1.02)
+check("7. Line numbers Off by default", u8("prefs", P_LNUM) == 0 and u8("gut") == 0)
+menu(0, 0)                         # New
+if "UNSAVED" in x.status():
+    x.key("d"); settle(1)
+LONG = "".join("abcdefg%02d " % i for i in range(1, 11)).rstrip()   # 99 chars, spaces every 10
+x.type("first line\n" + LONG + "\nthird\n"); settle(1.5)
+x.key("shift+Home"); settle(0.8)
+rows = x.screen()
+check("7. Off: text starts in column 0, long line wraps at 80", rows[1].startswith("first line") and rows[2] == LONG[:80], rows[2])
+menu(4, 0); settle(0.8)
+for _ in range(13):
+    x.key("Down"); settle(0.12)
+rows = x.screen()
+check("7. Prefs lists Line numbers: Off", "Line numbers" in rows[3 + 1 + 13] and "Off" in rows[3 + 1 + 13], rows[17].strip())
+x.key("Right"); settle(1.2)
+rows = x.screen()
+check("7. Line numbers On in Prefs (live)", u8("prefs", P_LNUM) == 1 and "On" in rows[17] and u8("gut") == 5 and u8("tw") == 75, rows[17].strip())
+check("7. live: gutter drawn behind the open Prefs window", rows[1].startswith("   1 first line") and rows[2].startswith("   2 ") and frame_ok(80), rows[1][:20])
+x.shot(os.path.join(OUT, "v102-line-numbers-prefs-live.png"))
+x.key("Escape"); settle(1.2)
+rows = x.screen()
+cut = LONG.rfind(" ", 0, 75) + 1     # 70: last space that fits in 75 columns
+check("7. line 1: number + text", rows[1] == "   1 first line".ljust(80), repr(rows[1][:24]))
+check("7. line 2 wraps at 75 text columns (after a space)", rows[2] == ("   2 " + LONG[:cut]).ljust(80), repr(rows[2]))
+check("7. wrapped continuation row has a blank gutter", rows[3] == ("     " + LONG[cut:]).ljust(80), repr(rows[3]))
+check("7. line 3 numbered after the wrapped line", rows[4] == "   3 third".ljust(80), repr(rows[4][:20]))
+check("7. empty last line numbered 4", rows[5].startswith("   4 ") and rows[6].strip() == "", repr(rows[5][:10]))
+gcol = x.colours(1)
+check("7. gutter in the muted menu colour, text in the text colour", all((gcol[i] & 15) == u8("th_menu") for i in range(5)) and (gcol[5] & 15) == u8("th_text"),
+      "%s / %d" % ([gcol[i] & 15 for i in range(5)], gcol[5] & 15))
+check("7. cursor drawn after the gutter (row 1, column 5)", x.inverse_cells(1) == [5], x.inverse_cells(1))
+def cursor_row():
+    for y in range(1, 24):
+        if x.inverse_cells(y):
+            return y, x.inverse_cells(y)
+    return -1, []
+
+
+x.key("ctrl+g"); x.type("3\n"); settle(1.0)
+cy, cc = cursor_row()
+check("7. Go to line 3: cursor at column 5 of the row numbered 3", u8("cur_line") == 3 and cc == [5] and x.screen()[cy].startswith("   3 third"), (cy, cc))
+x.key("Up"); settle(0.6)
+cy, cc = cursor_row()
+check("7. cursor up from line 3 lands on the wrapped row of line 2 (blank gutter, column 5)",
+      u32("gs") == len("first line\n") + cut and cc == [5] and x.screen()[cy].startswith("     abcdefg08"), (cy, cc, u32("gs")))
+x.key("Up"); settle(0.5)           # to the first row of line 2
+for _ in range(3):
+    x.key("Right"); settle(0.2)
+cy, cc = cursor_row()
+check("7. cursor column inside a numbered row matches the text position", cc == [5 + 3] and x.screen()[cy].startswith("   2 abcdefg01") and u32("gs") == len("first line\n") + 3, (cy, cc))
+x.key("shift+Home"); settle(0.8)
+x.shot(os.path.join(OUT, "v102-line-numbers-80col-cursor.png"))
+# many lines: numbers follow scrolling
+x.key("alt+Down"); settle(0.5)
+x.type("".join("L%02d line\n" % i for i in range(4, 41))); settle(2)
+rows = x.screen()
+ok = True
+seen = []
+for r in rows[1:24]:
+    num = r[:4].strip()
+    if num and r[5:8].startswith("L"):
+        seen.append(num)
+        ok = ok and r[5:8] == "L%02d" % int(num)
+check("7. after scrolling, every numbered row shows its own line (L04..L40)", ok and len(seen) > 15 and int(seen[-1]) == 40, seen[:3] + seen[-2:])
+check("7. top shown line number is above 1 after scrolling", seen and int(seen[0]) > 1, seen[:1])
+x.key("alt+Up"); settle(0.8)
+check("7. MEGA+UP back to the top: row 1 is line 1 again", x.screen()[1].startswith("   1 first line"))
+x.shot(os.path.join(OUT, "v102-line-numbers-80col.png"))
+# 40 columns: 35 text columns
+for _ in range(3):
+    x.key("ctrl+w"); settle(1.5)
+    if x.cols() == 40:
+        break
+rows = x.screen()
+cut40 = LONG.rfind(" ", 0, 35) + 1   # 30
+check("7. 40 col: text width 35", u8("tw") == 35, u8("tw"))
+check("7. 40 col: line 2 wraps after 30 chars, continuation rows blank-gutter",
+      rows[2] == ("   2 " + LONG[:cut40]).ljust(40) and rows[3] == ("     " + LONG[cut40:2 * cut40]).ljust(40) and rows[3][:5] == "     ", repr(rows[2]) + repr(rows[3]))
+x.key("ctrl+g"); x.type("3\n"); settle(0.8)
+r3 = find_row("    3 third"[1:])
+check("7. 40 col: Go to line 3 puts the cursor at column 5 of the row numbered 3", r3 > 0 and x.inverse_cells(r3) == [5], (r3, x.inverse_cells(r3) if r3 > 0 else None))
+x.shot(os.path.join(OUT, "v102-line-numbers-40col.png"))
+for _ in range(3):
+    x.key("ctrl+w"); settle(1.5)
+    if x.cols() == 80:
+        break
+# Off again
+menu(4, 0); settle(0.8)
+for _ in range(13):
+    x.key("Down"); settle(0.12)
+x.key("Right"); settle(1.2)
+x.key("Escape"); settle(1.2)
+rows = x.screen()
+check("7. Line numbers Off: gutter gone, text back at column 0", u8("prefs", P_LNUM) == 0 and u8("gut") == 0 and u8("tw") == 80, rows[1][:12])
 x.stop()
 
 fails = [r for r in results if not r[1]]
