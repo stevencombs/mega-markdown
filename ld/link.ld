@@ -21,12 +21,14 @@ MEMORY {
     hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x1800
     /* Overlay window $B800-$CFFF (6 KB): overlays run here (ovl.c). */
     ovw (rx) : ORIGIN = 0xb800, LENGTH = 0x1800
-    /* Load-time store $B800-$F6FF: overlay images and the font. BASIC 65
+    /* Store image $B800-$FFFF: overlay images and the font, as main()
+     * needs them in bank 1. tools/packstore.py writes it compressed into
+     * the PRG at $B800 (must end by $F6FF, see below). BASIC 65
      * DLOAD puts a PRG anywhere in BASIC program text ($2001-$F6FF, User's
      * Guide memory map) into bank-0 RAM, also under I/O and the KERNAL.
      * main() copies the store to bank 1 ($12000+, BASIC arrays/strings,
      * unused while we run) before anything runs in the window. */
-    store (r) : ORIGIN = 0xb800, LENGTH = 0x3f00
+    store (r) : ORIGIN = 0xb800, LENGTH = 0x4800
     /* Variables: $1600-$1FFF, which the MEGA65 User's Guide (memory
      * chapter) lists as free for programs ($1600-$1EFF always; $1F00-$1FFF
      * when the BASIC bitmap graphics system is not used). */
@@ -66,7 +68,7 @@ ASSERT(SIZEOF(.ovp) <= 0x1800, "preview overlay larger than the window")
 ASSERT(SIZEOF(.ovu) <= 0x1800, "ui overlay larger than the window")
 ASSERT(SIZEOF(.ovx) <= 0x1800, "ovx overlay larger than the window")
 ASSERT(SIZEOF(.hitext) <= 0x1800, "hi code past $B7FF")
-ASSERT(__store_end <= 0xf700, "store past $F6FF")
+ASSERT(__store_end <= 0x10000, "store image past $FFFF (bank 1 $12000-$167FF)")
 
 INPUT(unmap-basic.o)
 

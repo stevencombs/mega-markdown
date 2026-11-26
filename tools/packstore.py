@@ -1,39 +1,109 @@
 #!/usr/bin/env python3
-"""Append the overlay/font store to the PRG.
+"""Append the overlay/font store to the PRG, compressed (v1.01).
 
 The linker places the overlays (.ovp, .ovu, .ovx) at run address $B800
-with load addresses one after another from $B800, then the font. This
-writes each section's bytes at its load address, so the PRG runs from
-$2001 to the end of the store (at most $F6FF, the top of BASIC 65 program
-text, which DLOAD fills in bank-0 RAM).
+with load addresses one after another from $B800, then the font: that is
+the store image main() needs in bank 1 at $12000 (STORE_BANK). The image
+is compressed (simple LZ, below) and written at $B800 behind the magic
+"MMZ"; main() unpacks it to bank 1 straight after a LOAD and clears the
+magic. The PRG must still end by $F6FF, the top of BASIC 65 program text
+that DLOAD fills in bank-0 RAM (also under I/O and the KERNAL).
+
+Stream: control byte c
+  c < $80 : c+1 literal bytes follow
+  c >= $80: copy (c & $7F) + 4 bytes from <offset> bytes back (16-bit LE)
 usage: packstore.py <elf> <prg> <objcopy> <readelf>"""
 import sys, subprocess, tempfile, os, re
-elf, prg, objcopy, readelf = sys.argv[1:5]
-out = subprocess.run([readelf, "-S", "-W", elf], capture_output=True, text=True).stdout
-sects = {}
-for line in out.splitlines():
-    m = re.search(r"\]\s+(\.\w+)\s+\S+\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", line)
-    if m: sects[m.group(1)] = (int(m.group(2), 16), int(m.group(4), 16))
-nm = subprocess.run([objcopy.replace("objcopy", "nm"), elf], capture_output=True, text=True).stdout
-sym = {l.split()[2]: int(l.split()[0], 16) for l in nm.splitlines() if len(l.split()) == 3}
-lma = {".ovp": sym["__ovp_lma"], ".ovu": sym["__ovu_lma"], ".ovx": sym["__ovx_lma"],
-       ".fontd": sym["__store_end"] - 0x400}
-data = bytearray(open(prg, "rb").read())
-base = 0x2001 - 2
-end = sym["__store_end"]
-assert end <= 0xF700, "store past $F6FF"
-hi_end = sym["__hi_end"]
-assert hi_end <= 0xB800, "hi code past $B7FF"
-need = end - base + 1
-if len(data) < need: data += bytes(need - len(data))
-for s, a in lma.items():
-    with tempfile.NamedTemporaryFile(delete=False) as t: pass
-    subprocess.run([objcopy, "-O", "binary", "--only-section=" + s, elf, t.name], check=True)
-    b = open(t.name, "rb").read(); os.unlink(t.name)
-    data[a - base:a - base + len(b)] = b
-    print("%-6s load $%04X-$%04X  %5d bytes" % (s, a, a + len(b) - 1, len(b)))
-# stamp byte after the store: main() copies the store only when it is $5A
-data[end - base:end - base + 1] = b"\x5a"
-del data[end - base + 1:]
-open(prg, "wb").write(data)
-print("PRG $2001-$%04X, %d bytes" % (end - 1, len(data)))
+
+MAGIC = b"MMZ"
+MINM, MAXM, MAXL = 4, 0x7F + 4, 0x80
+
+
+def compress(src):
+    out, lit, i, n = bytearray(), bytearray(), 0, len(src)
+    heads = {}
+
+    def flush():
+        while lit:
+            chunk = lit[:MAXL]
+            out.append(len(chunk) - 1)
+            out.extend(chunk)
+            del lit[:MAXL]
+
+    while i < n:
+        best, boff = 0, 0
+        if i + MINM <= n:
+            for j in reversed(heads.get(bytes(src[i:i + 3]), [])[-256:]):
+                l = 0
+                while l < MAXM and i + l < n and src[j + l] == src[i + l]:
+                    l += 1
+                if l > best:
+                    best, boff = l, i - j
+                    if l == MAXM:
+                        break
+        if best >= MINM:
+            flush()
+            out.append(0x80 | (best - MINM))
+            out += bytes((boff & 0xFF, boff >> 8))
+            step = best
+        else:
+            lit.append(src[i])
+            step = 1
+        for k in range(i, min(i + step, n - 2)):
+            heads.setdefault(bytes(src[k:k + 3]), []).append(k)
+        i += step
+    flush()
+    return bytes(out)
+
+
+def decompress(c, size):
+    o, s = bytearray(), 0
+    while len(o) < size:
+        b = c[s]; s += 1
+        if b < 0x80:
+            o += c[s:s + b + 1]; s += b + 1
+        else:
+            off = c[s] | c[s + 1] << 8; s += 2
+            for _ in range((b & 0x7F) + MINM):
+                o.append(o[-off])
+    return bytes(o)
+
+
+def main():
+    elf, prg, objcopy, readelf = sys.argv[1:5]
+    nm = subprocess.run([objcopy.replace("objcopy", "nm"), elf], capture_output=True, text=True).stdout
+    sym = {l.split()[2]: int(l.split()[0], 16) for l in nm.splitlines() if len(l.split()) == 3}
+    lma = {".ovp": sym["__ovp_lma"], ".ovu": sym["__ovu_lma"], ".ovx": sym["__ovx_lma"],
+           ".fontd": sym["__store_end"] - 0x400}
+    base, store, end = 0x2001 - 2, 0xB800, sym["__store_end"]
+    assert sym["__hi_end"] <= 0xB800, "hi code past $B7FF"
+    assert end <= 0x10000, "store image past $FFFF"
+    data = bytearray(open(prg, "rb").read())
+    img = bytearray(end - store)
+    firsts = []
+    for s, a in lma.items():
+        with tempfile.NamedTemporaryFile(delete=False) as t:
+            pass
+        subprocess.run([objcopy, "-O", "binary", "--only-section=" + s, elf, t.name], check=True)
+        b = open(t.name, "rb").read(); os.unlink(t.name)
+        img[a - store:a - store + len(b)] = b
+        if s != ".fontd":
+            firsts.append(b[:3])
+        print("%-6s image $%04X-$%04X  %5d bytes" % (s, a, a + len(b) - 1, len(b)))
+    # an overlay loaded at $B800 must never look like the magic (second RUN)
+    assert MAGIC not in firsts, "an overlay starts with the store magic"
+    z = compress(img)
+    assert decompress(z, len(img)) == bytes(img), "compressor round trip failed"
+    blob = MAGIC + z
+    zend = store + len(blob)
+    assert zend <= 0xF700, "compressed store past $F6FF ($%04X)" % zend
+    del data[store - base:]
+    if len(data) < store - base:
+        data += bytes(store - base - len(data))
+    data += blob
+    open(prg, "wb").write(data)
+    print("store image %d bytes -> %d compressed (%.0f%%), $B800-$%04X" % (len(img), len(blob), 100.0 * len(blob) / len(img), zend - 1))
+    print("PRG $2001-$%04X, %d bytes" % (zend - 1, len(data)))
+
+
+main()

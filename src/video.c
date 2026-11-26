@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.0 - VIC-IV text screen, keyboard queue, small helpers.
+ * MEGA#Markdown v1.01 - VIC-IV text screen, keyboard queue, small helpers.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
@@ -239,10 +239,14 @@ void status_line(const char *s)
 }
 
 /* ---- Keyboard (hardware typing queue $D610) ----------------------------- */
+uint8_t key_mod;
 uint8_t get_key(void)
 {
     uint8_t k = PEEK(0xD610);
-    if (k) POKE(0xD610, 0);
+    if (k) {
+        key_mod = PEEK(0xD60A);
+        POKE(0xD610, 0);
+    }
     return k;
 }
 
