@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - floppy (KERNAL, unit 8) and SD card (Hyppo) I/O.
+ * MEGA#Markdown v1.02 - floppy (KERNAL, unit 8) and SD card (Hyppo) I/O.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include <cbm.h>
@@ -176,7 +176,10 @@ void prefs_load(void)
     if (cbm_k_open() == 0) {
         read_status_ch15();
         if (status_ok() && cbm_k_chkin(2) == 0) {
-            for (i = 0; i < sizeof(p); i++) ((uint8_t *)&p)[i] = cbm_k_chrin();
+            for (i = 0; i < sizeof(p); i++) {
+                ((uint8_t *)&p)[i] = cbm_k_chrin();
+                if (i == sizeof(p) - 2 && (cbm_k_readst() & 0x40)) { p.lnum = 0; break; } /* v1.0/1.01 file */
+            }
             if (p.magic == PREFS_MAGIC && !(cbm_k_readst() & 0x80)) prefs = p;
         }
     }

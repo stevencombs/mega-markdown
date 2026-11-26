@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - 20-step undo / redo.
+ * MEGA#Markdown v1.02 - 20-step undo / redo.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  *
  * History is a list of operations (insert or delete, with the text they

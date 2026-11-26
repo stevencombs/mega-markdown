@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.01 - menu bar, drop-down menus with a sprite highlight
+ * MEGA#Markdown v1.02 - menu bar, drop-down menus with a sprite highlight
  * bar, and the 1351 mouse.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */

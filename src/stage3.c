@@ -1,12 +1,12 @@
 /*
- * MEGA#Markdown v1.01 - resident Stage 3 helpers: themes, overlays,
+ * MEGA#Markdown v1.02 - resident Stage 3 helpers: themes, overlays,
  * preferences defaults, SID sounds, RTC, autosave and crash recovery.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
 
 uint8_t th_bg = 6, th_text = 1, th_status = 15, th_head = 13, th_menu = 14;
-prefs_t prefs = {PREFS_MAGIC, 0, 0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1}; /* v1.01: sounds on */
+prefs_t prefs = {PREFS_MAGIC, 0, 0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 1, 1, 0}; /* v1.01: sounds on; v1.02: line numbers off */
 char cur_name[17] = FILE_NAME;
 uint8_t cur_dev = 0, as_flag = 0;
 
@@ -59,7 +59,7 @@ void preview(void)
     apply_theme(prefs.theme);
 }
 
-/* CTRL+cursor keys: the code is in the files/Format overlay. */
+/* MEGA+cursor keys: the code is in the files/Format overlay. */
 __attribute__((noinline)) void ctrl_move(uint8_t k, uint8_t back)
 {
     ovl_load(OV_X);
