@@ -1,6 +1,22 @@
-# MEGA#Markdown v1.0: release notes
+# MEGA#Markdown v1.0 / v1.01: release notes
 
-Built and tested on Nov 26, 2026 (build string `1.0`). Published by retroCombs Media, LLC. MIT License.
+v1.01 built and tested on Nov 26, 2026 (build string `1.01`), on top of v1.0 (build string `1.0`, the same day). Published by retroCombs Media, LLC. MIT License.
+
+## v1.01: quality-of-life update
+
+- **CTRL+cursor keys.** CTRL+RIGHT jumps to the start of the next word, CTRL+LEFT to the start of the word before (letters, digits, `_` and bytes above 127 make up words; spaces, punctuation and line ends are skipped). CTRL+DOWN jumps to the end of the document and CTRL+UP to the top. In the preview, CTRL+UP/DOWN go to the top / last page.
+  - How the keys are read: with CTRL held, the MEGA65 typing queue gives `$9D` for cursor right and `$91` for cursor down, the same codes as SHIFT (`matrix_to_ascii.vhdl` CTRL table, as mirrored in Xemu's `input_devices.c`). Cursor left and up are right SHIFT + cursor right / down on the C65 matrix (User's Guide, keyboard appendix). So `get_key()` now keeps **MODKEY (`$D60A` bits 0-6, "modifier keys held during the event")** with each key, and CTRL + `$9D`/`$91` with a SHIFT bit means left / up, without it right / down. CTRL+Q stays `$11` and still quits.
+- **`.md only` filter** in the File Open / Save as browser (floppy and SD card): **M** toggles it, the header shows `[.md only: On/Off]`, the bottom bar shows the M key, and the setting lasts for the session. RETURN on a filtered list opens the right file.
+- **Single-colour MEGA key glyph** in the menus (font slot 1): two mirrored halves, full height at the outer edges, sloping in to a 1-pixel gap in the middle, on rows 0-6 like the capitals (`$82 $C6 $EE $EE $EE $EE $EE $00`). It is drawn in one colour (light blue). The shape was drawn from the description of Steven's reference image (**VERIFY** against the original).
+- **About page:** `retroCombs.com` added; version `1.01` on the loading screen, About page, status bar and help. The loading-screen strips stay balanced around the longer title.
+- **SID sounds On by default** (still in Preferences and `MM.CFG`; an `MM.CFG` saved with sounds Off keeps them off).
+- **Preferences is a framed window** (48 x 18 in 80 columns, 38 x 18 in 40) over the editor or the preview, which stay visible around it. The key hint (and the "saved" message) are inside the window, so the status bar stays visible. ESC closes it and the editor or preview comes back as it was (the preview resumes at the same scroll position). Live updates: changing the editor theme over the editor redraws the editor in the new colours behind the window; changing the preview theme over the preview swaps the theme colours in colour RAM behind the window; status bar items change live over the editor. In the preview, **P** (or CTRL+P / MEGA+P) opens the window.
+- **Compressed overlay store (memory).** The v1.01 code did not fit: the overlay store would have ended 653 bytes past `$F6FF`, the top of what `DLOAD` loads. `tools/packstore.py` now compresses the store image (a small LZ: literal runs and 16-bit-offset matches, checked by a round trip at build time) behind the magic `MMZ` at `$B800`; `store_unpack` in `sys.s` (45GS02 `[zp],z` 32-bit pointers, about 150 bytes) unpacks it to bank 1 at `$12000` at start-up. The PRG got smaller (52,745 bytes) and has 2,296 bytes of room before `$F6FF`. A second `RUN` without reloading is still safe: the magic is cleared after unpacking, and the build checks that no overlay starts with `MMZ`.
+- **Compiler workaround:** a C version of the unpacker was miscompiled by this llvm-mos build (the loop's 16-bit output counter was incremented in the wrong zero-page register, so it never advanced and start-up hung); that is why the unpacker is in assembly. Functions called once from `main()` (`ctrl_move`) are marked `noinline` so LTO doesn't pull them from the `$A000` region into the full low region.
+
+### v1.01 tests
+
+TEST_RESULTS_V101
 
 ## What v1.0 adds over Stage 2
 
@@ -14,28 +30,28 @@ Built and tested on Nov 26, 2026 (build string `1.0`). Published by retroCombs M
 - **Autosave + crash recovery:** when the text is unsaved and the interval has passed, the text is copied to Attic RAM (`$8000100`, with a header `MMR1` + length + flag at `$8000000`). On the next start the editor offers `RECOVER n BYTES FROM LAST TIME? Y/N`. Save, load, New and Quit mark the copy clean.
 - **SID sounds** (off by default): a menu click, a typing tick and a save chime on SID 1 (`$D400-$D418`). When sounds are off, nothing is written to the SID.
 
-## Memory map (v1.0 build)
+## Memory map (v1.01 build)
 
 | Region | Range | Used | Free |
 |---|---|---|---|
-| BASIC header + low code + rodata + `.data` image | `$2001-$9CDD` | 31.4 KB | 290 bytes before `$9E00` |
+| BASIC header + low code + rodata + `.data` image | `$2001-$9DFC` | 32.0 KB | 3 bytes before `$9E00` (full: new code goes high or into an overlay) |
 | Soft stack | `$9E00-$9FFF` | 512 bytes | - |
-| Resident high code (`HI_CODE`: menus, find/replace, go to, outline, status bar, Stage 3 helpers) | `$A000-$B6BC` | 5,821 bytes | 323 bytes before `$B800` |
-| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 5,690 bytes (Preview) | 454 bytes |
-| **Load-time store** (in the PRG: overlay images + font) | `$B800-$F343` | 15,172 bytes | 955 bytes before `$F6FF` |
-| - `.ovp` Preview overlay | load `$B800` | 5,690 bytes | |
-| - `.ovu` UI overlay (help, About, loading screen, Prefs, prompts) | load `$CE3A` | 4,454 bytes | |
-| - `.ovx` file browser + Format overlay | load `$DFA0` | 4,004 bytes | |
-| - font (copied to `$5F000`) | load `$EF44` | 1,024 bytes | |
-| Stamp byte (`$5A` = store not yet copied) | `$F344` | 1 byte | |
-| Variables (`.data/.bss/.noinit`) | `$1600-$1C6F` | 1,648 bytes | reserved region ends `$1DFF` |
+| Resident high code (`HI_CODE`: menus + frame, find/replace, go to, outline, status bar, Stage 3 helpers) | `$A000-$B6A4` | 5,797 bytes | 347 bytes before `$B800` |
+| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 5,819 bytes (Preview) | 325 bytes |
+| **Compressed store in the PRG** (`MMZ` + LZ stream) | `$B800-$EE07` | 13,832 bytes | 2,296 bytes before `$F6FF` |
+| **Store image** (unpacked; addresses the linker gives the overlays) | `$B800-$FC42` | 17,475 bytes | 957 bytes before `$FFFF` |
+| - `.ovp` Preview overlay | image `$B800` | 5,819 bytes | |
+| - `.ovu` UI overlay (help, About, loading screen, Prefs window, prompts) | image `$CEBB` | 5,499 bytes | |
+| - `.ovx` file browser + Format + CTRL+cursor moves | image `$E436` | 5,133 bytes | |
+| - font (copied to `$5F000`) | image `$F843` | 1,024 bytes | |
+| Variables (`.data/.bss/.noinit`) | `$1600-$1C73` | 1,652 bytes | reserved region ends `$1DFF` |
 | Hyppo transfer page (file name, dirent) | `$1E00-$1EFF` | - | - |
-| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$15B43` | | |
+| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$16442` | | |
 | File browser list (128 x 32 bytes) | bank 1 `$17000-$17FFF` | | |
 | Text buffer, undo, clipboard, font, outline, sprites | banks 4-5 (as Stage 2) | | |
 | Autosave recovery copy | Attic RAM `$8000000+` | | |
 
-**PRG:** 54,086 bytes, `$2001-$F344`. BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL. This was checked in Xemu by comparing `$D000-$F343` after a real `DLOAD`. `main()` first copies `.data` to `$1600` and the store to bank 1. The store is copied only when the stamp byte is `$5A`, so a second `RUN` without reloading is safe, because the window then holds an overlay rather than the store. Overlays are compiled without LTO, so their string literals land in the overlay too.
+**PRG:** 52,745 bytes, `$2001-$EE07`. BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL; the tests compare `$D000-$EE07` after a real `DLOAD` and the unpacked bank-1 store byte for byte. `main()` first copies `.data` to `$1600` and unpacks the store. (v1.0 for comparison: 54,086 bytes, `$2001-$F344`, store copied uncompressed, stamp byte `$5A` at the end.)
 
 ## Bugs found and fixed in Stage 3
 
@@ -46,7 +62,7 @@ Built and tested on Nov 26, 2026 (build string `1.0`). Published by retroCombs M
 5. **SID registers can't be read back** (Xemu returns `$FF`), so the test now uses a `snd_n` counter that `sound()` increments.
 6. **Test harness:** `xm.py` can now leave other Xemu processes running (`MM_NOKILL=1`) and stops only its own process. Stage 1's quit test answers the new prompt with D, and Stage 2's File-menu check expects New on row 2.
 
-## Test results (Xemu 20260129235930-master, Steven's ROM `V999422`, ROM kept outside the repo)
+## v1.0 test results (Xemu 20260129235930-master, Steven's ROM `V999422`, ROM kept outside the repo)
 
 See the logs in `/workspace/mega-markdown-v1-20261126/v1.0/`.
 
@@ -70,3 +86,6 @@ All three suites were run against the final 54,086-byte PRG in Xemu with the MEG
 7. **CRLF and `MM.CFG` on a real 1581 or the internal drive** (checked byte for byte on D81 images only).
 8. **SD browser:** `readdir` on a real FAT32 card with long file names (names over 16 characters are skipped).
 9. From Stage 2: 1351 mouse movement, sprite bar alignment on real VIC-IV/HDMI, and `etherload` flags.
+10. **v1.01 CTRL+cursor keys on the real keyboard:** that MODKEY (`$D60A`) shows a SHIFT bit for the dedicated cursor-left and cursor-up keys together with CTRL (the User's Guide says they are right SHIFT + right / down on the C65 matrix; checked in Xemu only).
+11. **v1.01 MEGA key glyph:** compare it with Steven's reference image on a real screen (designed from a description of the image).
+12. **v1.01 store unpack at start-up** on real hardware: reading the compressed store under I/O and the KERNAL with 32-bit `[zp],z` pointers (checked byte for byte in Xemu after `DLOAD`), and how long it takes (it is instant in Xemu).
