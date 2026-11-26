@@ -16,6 +16,22 @@ Proof of concept (v0.1). Not ready for everyday use yet. See [docs/POC-NOTES.md]
 
 Like the C128 core for the MEGA65, the CAPS LOCK key sets the display width: key down is 80 columns, key up is 40 columns. In Xemu, which does not pass CAPS LOCK through, press F7 to switch. See `docs/POC-NOTES.md` for the source.
 
+## Screenshots
+
+From Xemu (Open ROMs). More in [docs/POC-NOTES.md](docs/POC-NOTES.md#screenshots-xemu-open-roms).
+
+![Current build at startup in Xemu: 40 columns, because Xemu reports CAPS LOCK as up (C128-core behavior).](docs/images/poc-c128-01-start-40col.svg)
+
+*Current build at startup in Xemu: 40 columns, because Xemu reports CAPS LOCK as up (C128-core behavior).*
+
+![Earlier build: a long document with soft wrap at 80 columns.](docs/images/2026-11-25_xemu-04-longform-80col.svg)
+
+*Earlier build: a long document with soft wrap at 80 columns.*
+
+![The SD file loaded back with F6 after an F5 save; the junk typed after saving is gone.](docs/images/poc-c128-03-sd-load.svg)
+
+*The SD file loaded back with F6 after an F5 save; the junk typed after saving is gone.*
+
 ## Build
 
 Run `bash build.sh` on Linux (x86-64; it fetches the Linux llvm-mos SDK) with `curl`, `git`, `cmake` and Python 3 (`pip install d64` for the D81 step). It produces `build/mega-markdown.prg` and `build/mega-markdown.d81`.

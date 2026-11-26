@@ -34,6 +34,54 @@ Status: proof of concept, built and tested on Nov 25, 2026. Everything marked **
 - ESC twice (quit by jumping through the reset vector) was not tested. **VERIFY**.
 - Real hardware: nothing has run on a MEGA65 yet.
 
+## Screenshots (Xemu, Open ROMs)
+
+All taken on the build box in Xemu with the free Open ROMs, not ROM 920413. Each image is a PNG screenshot inside an SVG file, because the GitHub tools I have can only commit text files.
+
+![Current build at startup in Xemu: 40 columns, because Xemu reports CAPS LOCK as up (C128-core behavior).](images/poc-c128-01-start-40col.svg)
+
+*Current build at startup in Xemu: 40 columns, because Xemu reports CAPS LOCK as up (C128-core behavior).*
+
+![F7 (the Xemu fallback) switches to 80 columns.](images/poc-c128-02-f7-80col.svg)
+
+*F7 (the Xemu fallback) switches to 80 columns.*
+
+![The SD file loaded back with F6 after an F5 save; the junk typed after saving is gone.](images/poc-c128-03-sd-load.svg)
+
+*The SD file loaded back with F6 after an F5 save; the junk typed after saving is gone.*
+
+![The F1 help screen with the CAPS LOCK line (down 80, up 40).](images/poc-c128-04-help.svg)
+
+*The F1 help screen with the CAPS LOCK line (down 80, up 40).*
+
+![Earlier build (toggle version, started in 80 columns) at startup.](images/2026-11-25_xemu-01-start-80col.svg)
+
+*Earlier build (toggle version, started in 80 columns) at startup.*
+
+![Earlier build: saving NOTES.MD to the SD card with F5.](images/2026-11-25_xemu-02-sd-save.svg)
+
+*Earlier build: saving NOTES.MD to the SD card with F5.*
+
+![Earlier build: NOTES.MD reloaded from the SD card with F6.](images/2026-11-25_xemu-03-sd-reload.svg)
+
+*Earlier build: NOTES.MD reloaded from the SD card with F6.*
+
+![Earlier build: a long document with soft wrap at 80 columns.](images/2026-11-25_xemu-04-longform-80col.svg)
+
+*Earlier build: a long document with soft wrap at 80 columns.*
+
+![Earlier build: the same document at 40 columns.](images/2026-11-25_xemu-05-longform-40col.svg)
+
+*Earlier build: the same document at 40 columns.*
+
+![Earlier build: the F1 help screen.](images/2026-11-25_xemu-06-help.svg)
+
+*Earlier build: the F1 help screen.*
+
+![Earlier build: CLR (SHIFT+HOME) jumps to the top of the document.](images/2026-11-25_xemu-07-top-of-document.svg)
+
+*Earlier build: CLR (SHIFT+HOME) jumps to the top of the document.*
+
 ## The 40/80 key (CAPS LOCK, modelled on the C128 core)
 
 Steven asked for the SHIFT LOCK key, like the C128 core's 40/80 key. Here is what the official sources say:
