@@ -5,14 +5,13 @@
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
-HI_CODE
 
 static void ins(uint32_t pos, const char *t)
 {
     edit_insert(pos, (uint32_t)t, strlen(t));
 }
 
-void format_cmd(uint8_t c)
+__attribute__((noinline)) void format_ov(uint8_t c)
 {
     uint32_t a, b, p, cur = gs;
     uint8_t has = (mark != NO_MARK && mark != gs), l, num = 1;

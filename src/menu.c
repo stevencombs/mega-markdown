@@ -67,6 +67,8 @@ typedef struct {
 #define M(c) ((uint8_t)((c) | 0x80))
 
 static const item_t m_file[] = {
+    {"New", CMD_NEW, 0}, {"Open...", CMD_OPEN, 0}, {"Save", CMD_SAVE, 0},
+    {"Save as...", CMD_SAVEAS, 0},
     {"Save to floppy", 0x04, M('D')}, {"Load from floppy", 0x0C, M('L')},
     {"Save to SD card", 0x02, 'B'}, {"Load from SD card", 0x12, M('R')},
     {"Quit", 0x1B, M('Q')}};
@@ -85,11 +87,11 @@ static const item_t m_view[] = {
     {"Preview", 0x15, M('U')}, {"80/40 columns", 0x17, M('W')},
     {"Heading outline", 0x0F, M('O')}};
 static const item_t m_prefs[] = {
-    {"Theme", CMD_PREFS, 0}, {"Status bar", CMD_PREFS, 0}, {"Sounds", CMD_PREFS, 0}};
+    {"Preferences...", CMD_PREFS, 0}, {"Next theme", CMD_THEME, 0}};
 static const item_t m_help[] = {{"Keys", 0x01, M('A')}, {"About", CMD_ABOUT, 0}};
 
 static const item_t *const menus[] = {m_file, m_edit, m_format, m_view, m_prefs, m_help};
-static const uint8_t menu_n[] = {5, 10, 12, 3, 3, 2};
+static const uint8_t menu_n[] = {9, 10, 12, 3, 2, 2};
 static const char *const titles[] = {"File", "Edit", "Format", "View", "Prefs", "Help"};
 static const uint8_t title_x[] = {1, 6, 11, 18, 23, 29};
 static const uint8_t title_w[] = {4, 4, 6, 4, 5, 4};
