@@ -134,9 +134,9 @@ check("still running after the menus", ok, info)
 
 # menu action: Help > Keys, View > 80/40
 x.key("ctrl+p"); settle(0.4); x.key("Left"); x.key("Return"); settle(1)
-check("Help > Keys shows the help page", find_row("HELP 1/2") >= 1 and find_row("CTRL+P / MEGA+P") > 0, x.screen()[1].strip())
+check("Help > Keys shows the help page", find_row("HELP 1/3") >= 1 and find_row("CTRL+P / MEGA+P") > 0, x.screen()[1].strip())
 x.shot(os.path.join(OUT, "s2-04-help-page1.png"))
-x.key("space"); settle(0.6); x.key("space"); settle(0.8)
+x.key("space"); settle(0.6); x.key("space"); settle(0.6); x.key("space"); settle(0.8)  # v1.03: 3 pages
 x.key("ctrl+p"); settle(0.4); x.key("Left", "Left", "Left"); x.key("Down"); x.key("Return"); settle(1.5)
 check("View > 80/40 columns switches to 80", x.cols() == 80)
 check("menu bar in 80 columns has the title", "MEGA#Markdown" in x.screen()[0])

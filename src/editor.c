@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - the editor: display, cursor, lists, selection and
+ * MEGA#Markdown v1.03 - the editor: display, cursor, lists, selection and
  * clipboard, undo/redo keys, find & replace, go to line, heading outline,
  * status bar and the main loop.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -8,6 +8,7 @@
 
 uint32_t top = 0;            /* logical position of the first shown row */
 uint32_t mark = NO_MARK;     /* selection anchor (the cursor is the other end) */
+uint8_t mark_mode = 0;       /* v1.03: 1 = set by Mark (MEGA+K): plain cursor keys extend it */
 static uint32_t clip_len = 0;
 static uint8_t bs_chain = 0;
 static char find_text[32], repl_text[32], numbuf[8];
@@ -134,7 +135,7 @@ __attribute__((noinline)) static void ln_inc(void)
 /* Gutter of screen row y: the number (show = 1) or blank, then a space. */
 __attribute__((noinline)) static void gutter(uint8_t y, uint8_t show)
 {
-    uint8_t *d = SCREEN + (uint16_t)y * cols;
+    uint8_t *d = SCREEN + row_off[y];
     memset(d, ' ', GUTTER);
     if (show) memcpy(d, lnd, 4);
 }
@@ -237,7 +238,7 @@ static uint8_t redraw(void)
     r = top;
     for (y = 0; y < TEXT_ROWS; y++) {
         if (!full_redraw && PEEK(0xD610)) return 0;
-        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols + gut;
+        d = SCREEN + row_off[y + TEXT_TOP] + gut;
         i = 0;
         a = b = 0;
         if (gut) gutter((uint8_t)(y + TEXT_TOP), r != END_POS && nl);
@@ -246,7 +247,7 @@ static uint8_t redraw(void)
             lim = (n == END_POS) ? L : n;
             c = 0;
             for (p = r; p < lim && i < tw; p++) {
-                c = char_at(p);
+                c = rowbuf[i];  /* v1.03: next_row() already DMA-read this row */
                 if (c == '\n') break;
                 if (c < 32 || c > 126) c = ' ';
                 if (p == gs) c |= 0x80;
@@ -264,8 +265,8 @@ static uint8_t redraw(void)
         }
         while (i < tw) d[i++] = ' ';
         row_colour(y + TEXT_TOP, COL_TEXT);
-        if (gut) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols, COL_MENU, GUTTER);
-        if (b > a) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + gut + a, COL_SEL, b - a);
+        if (gut) lfill(COLRAM + row_off[y + TEXT_TOP], COL_MENU, GUTTER);
+        if (b > a) lfill(COLRAM + row_off[y + TEXT_TOP] + gut + a, COL_SEL, b - a);
     }
     menu_bar_draw();
     draw_status();
@@ -495,6 +496,7 @@ static uint32_t find_in(uint32_t from, uint32_t to)
 static void select_match(uint32_t p)
 {
     mark = p;
+    mark_mode = 0;
     gap_to(p + strlen(find_text));
 }
 
@@ -633,7 +635,7 @@ static void do_outline(void)
         row_colour(TEXT_TOP, COL_HEAD);
         for (y = 1; y < TEXT_ROWS && first + y - 1 < n; y++) {
             i = (uint8_t)(first + y - 1);
-            d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
+            d = SCREEN + row_off[y + TEXT_TOP];
             head_get(i);
             x = (uint8_t)(1 + (hl - 1) * 2);
             p = hp;
@@ -656,6 +658,64 @@ static void do_outline(void)
             return;
         } else if (k == 0x1B || k == 0x03) return;
     }
+}
+
+/* ---- v1.03: SHIFT + cursor keys select ----------------------------------
+ * The MEGA65 sends the C65 cursor left / up keys as right SHIFT + cursor
+ * right / down (User's Guide keyboard appendix), so the typing queue gives
+ * $9D / $91 for plain LEFT / UP with the right SHIFT bit ($02) set in
+ * MODKEY ($D60A), and also $9D / $91 for SHIFT + RIGHT / DOWN. Checked in
+ * Xemu (tests/xemu/v103_test.py), MODKEY low bits per event:
+ *   LEFT $9D/$02  SHIFT+LEFT $9D/$03  RIGHT $1D/$00  SHIFT+RIGHT $9D/$01
+ *   UP   $91/$02  SHIFT+UP   $91/$03  DOWN  $11/$00  SHIFT+DOWN  $91/$01
+ * $D60F bit 0 / 1 is set while the C65 left / up key itself is down, and
+ * the matrix ($D614 = 0, $D613 bit 2 / 7 clear) while cursor right / down
+ * (or left / up) is down, which tells right SHIFT + RIGHT / DOWN from a
+ * plain LEFT / UP when the event has only the right SHIFT bit.
+ * Returns the cursor key to run: SHIFT starts a selection at the cursor
+ * (or keeps extending one); without SHIFT the keys clear a selection,
+ * except one set with Mark (MEGA+K), which they extend as before. */
+__attribute__((noinline)) static uint8_t shift_sel(uint8_t k)
+{
+    uint8_t m = key_mod & 3, h = k == 0x9D, sel, fwd;
+    if (k == 0x1D || k == 0x11) {
+        sel = m != 0;
+    } else if (h || k == 0x91) {
+        POKE(0xD614, 0);
+        fwd = !(PEEK(0xD60F) & (h ? 1 : 2)) && !(PEEK(0xD613) & (h ? 0x04 : 0x80));
+        sel = 1;
+        if (m == 1) fwd = 1;                     /* left SHIFT + RIGHT / DOWN */
+        else if (m == 2) sel = fwd && (PEEK(0xD611) & 2); /* right SHIFT + RIGHT / DOWN, else plain */
+        else if (m != 3) sel = 0;
+        if (sel && fwd) k = h ? 0x1D : 0x11;
+    } else {
+        return k;
+    }
+    if (sel) {
+        if (mark == NO_MARK) {
+            mark = gs;
+            mark_mode = 0;
+        }
+    } else if (!mark_mode) {
+        mark = NO_MARK;
+    }
+    return k;
+}
+
+/* v1.03: MEGA+key shortcuts for the Format menu (MEGA+B / MEGA+I bold and
+ * italic are in do_key). MEGA+1/2/3 give $81/$95/$96, MEGA+T/M/J/S give
+ * $D4/$CD/$CA/$D3; MEGA+* + @ - give the plain character with the MEGA
+ * bit ($08) in MODKEY. Returns the CMD_* or 0. */
+static const uint8_t fmt_keys[] = {0x81, 0x95, 0x96, 0xD4, 0xCD, '*', '+', '@', 0xCA, 0xD3, '-'};
+static const uint8_t fmt_cmds[] = {CMD_H1, CMD_H2, CMD_H3, CMD_CODE, CMD_BLOCK, CMD_BULLET,
+                                   CMD_NUM, CMD_QUOTE, CMD_LINK, CMD_IMAGE, CMD_HR};
+__attribute__((noinline)) static uint8_t fmt_key(uint8_t k)
+{
+    uint8_t i;
+    if (key_mod & 0x08)
+        for (i = 0; i < sizeof(fmt_keys); i++)
+            if (fmt_keys[i] == k) return fmt_cmds[i];
+    return 0;
 }
 
 #pragma clang section text="" rodata=""
@@ -733,6 +793,7 @@ static void do_key(uint8_t k)
     case 0x0B: case 0xCB:                                    /* mark */
         if (mark == NO_MARK) {
             mark = gs;
+            mark_mode = 1;
             set_msg("MARK SET: MOVE, THEN CTRL+C/X");
         } else {
             mark = NO_MARK;
@@ -775,6 +836,7 @@ static void do_key(uint8_t k)
         cur_dev = 0;
         set_msg("NEW DOCUMENT");
         break;
+    case CMD_HR: format_cmd(CMD_HR); break;
     default:
         if (k >= CMD_H1 && k <= CMD_IMAGE) format_cmd(k);
         else if (k >= 32 && k <= 126) { type_char(k); sound(1); }
@@ -814,7 +876,7 @@ int main(void)
     uint8_t k, mod, caps_last, caps_now, need_redraw = 0;
 
     uint8_t min_last = 0xFF, idle = 0;
-    extern char __store_end[], __data_start[], __data_load_start[], __data_size[];
+    extern char __store_len[], __hi_end[], __data_start[], __data_load_start[], __data_size[];
     irq_off();
     /* ld/link.ld puts .data at $1600 (VMA) but the llvm-mos Commodore
      * start-up code never copies it there (it expects .data inside the
@@ -825,9 +887,9 @@ int main(void)
      * RUN (or SYS) without reloading must not unpack again, because the
      * window ($B800-$CFFF) then holds the last overlay (packstore.py checks
      * that no overlay starts with the magic). */
-    if (lpeek(STORE_VMA) == 'M' && lpeek(STORE_VMA + 1) == 'M' && lpeek(STORE_VMA + 2) == 'Z') {
-        store_unpack((uint16_t)__store_end - STORE_VMA);
-        lpoke(STORE_VMA, 0);
+    if (__hi_end[0] == 'M' && __hi_end[1] == 'M' && __hi_end[2] == 'Z') {
+        store_unpack((uint16_t)__store_len);
+        __hi_end[0] = 0;
     }
     prefs_load();
     apply_theme(prefs.theme);
@@ -917,7 +979,13 @@ int main(void)
             ctrl_move(k, key_mod & 0x03);
             continue;
         }
-        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_THEME)) continue; /* menu-only codes */
+        if ((mod = fmt_key(k)) != 0) {  /* v1.03: MEGA+key Format shortcuts */
+            undo_break();
+            format_cmd(mod);
+            continue;
+        }
+        k = shift_sel(k);               /* v1.03: SHIFT + cursor keys select */
+        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_HR)) continue; /* menu-only codes */
         do_key(k);
     }
     return 0;

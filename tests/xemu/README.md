@@ -19,6 +19,27 @@ python3 tests/xemu/stage1_test.py build/mega-markdown.prg build/mega-markdown.pr
 `poc_fix_test.py` covers the two PoC v0.1 fixes (40-column left edge and the
 line counter).
 
+## v1.03 suite
+
+```sh
+# sd.img = 64 KB NOTES.MD in root; data.d81 = a copy of build/mega-markdown.d81
+python3 tests/xemu/v103_test.py build/mega-markdown.prg build/mega-markdown.prg.elf \
+    out/ sd.img data.d81
+```
+
+`v103_test.py` first logs the raw `$D610` / `$D60A` / `$D60F` / `$D611` values
+for the cursor keys with and without SHIFT (CPU stopped with uartmon `t1`),
+then checks SHIFT + cursor selection (start, extend, shrink, plain cursor keys
+clearing it and never selecting, the yellow highlight, right SHIFT, 80 and 40
+columns), Copy / Cut / DEL / typing / MEGA+B / Format menu on a SHIFT
+selection with one undo step each, Mark selections still growing with plain
+cursor keys, every Format MEGA+key shortcut (and MEGA+. still typing `|`),
+the Format menu showing all 13 shortcuts in 80 and 40 columns, version 1.03
+(status bar, loading screen, About, Help page 3), the floating Help window
+(frame, title, colours and text placement on all 3 pages in 80 and 40
+columns, editor text kept around it, clean redraw on close) and overlay
+swaps with the new menu overlay. Run all five suites for a release.
+
 ## v1.01 / v1.02 suite
 
 ```sh

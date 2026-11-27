@@ -1,6 +1,13 @@
-# MEGA#Markdown v1.02
+# MEGA#Markdown v1.03
 
 **MEGA#Markdown** is a native long-form Markdown editor for the MEGA65, published by retroCombs Media, LLC. Write in 40 or 80 columns with soft word wrap, drop-down menus, a 1351 mouse, live counts, a styled Preview, four themes, autosave with crash recovery, and a file browser for both the floppy (D81) and the SD card. It all comes in **one single `.prg`**, so it fits in a MEGA65 Freezer slot.
+
+## New in v1.03
+
+- **SHIFT + cursor keys select text.** Hold SHIFT and press RIGHT / LEFT / DOWN / UP: the selection starts at the cursor and grows or shrinks as you move (reversed, in yellow, `SEL` in the status bar). Cursor keys without SHIFT clear it. Copy, cut, paste over it, DEL, typing over it and every Format item work on it. Use the **left SHIFT** with LEFT / UP (the MEGA65 sends those two keys as right SHIFT + RIGHT / DOWN).
+- **A MEGA shortcut for every Format item**, shown on the right of the Format menu with the MEGA glyph: MEGA+1/2/3 headings, MEGA+B bold, MEGA+I italic, MEGA+T inline code, MEGA+M code block, MEGA+* bullet list, MEGA++ numbered list, MEGA+@ blockquote, MEGA+J link, MEGA+S image and the new **Horizontal rule** item, MEGA+-.
+- **Help is a window** like Preferences and the file selector: CTRL+A / F1 (or Help > Keys) opens a framed window over your text (44 columns wide in 80-column mode, the full screen width in 40) with 3 pages; page 3 lists the selection keys and the Format shortcuts. Any key turns the page, and the editor comes back as it was after page 3.
+- **Faster, leaner code** (optimization pass): screen rows no longer need a software multiply (a row-offset table), the editor redraw reuses the row it already read by DMA, and Preferences, the file selector and Help share one resident window helper. The 32-bit multiply and the 16-bit modulo routines are gone, and the low code region has 868 bytes free (475 before).
 
 ## New in v1.02
 
@@ -17,9 +24,9 @@
 
 ## Features
 
-- **Editing:** soft word wrap in 40 and 80 columns, auto-continuing `*` / `-` / `+` / `1.` lists, 20-step undo and redo, mark / copy / cut / paste, find, find next, replace (one at a time or all), go to line, and a heading outline.
+- **Editing:** soft word wrap in 40 and 80 columns, auto-continuing `*` / `-` / `+` / `1.` lists, 20-step undo and redo, SHIFT+cursor selection, mark / copy / cut / paste, find, find next, replace (one at a time or all), go to line, and a heading outline.
 - **Menus:** `File Edit Format View Prefs Help` drop-down menus (CTRL+P / MEGA+P or a mouse click), a sprite highlight bar, a single-colour MEGA key glyph next to MEGA shortcuts, and the MEGA65 start-screen colour stripes.
-- **Format menu:** headings 1-3, bold, italic, inline code, code block, bullet and numbered lists, block quote, link, image. Each one wraps a selection or inserts a template.
+- **Format menu:** headings 1-3, bold, italic, inline code, code block, bullet and numbered lists, block quote, link, image, horizontal rule, each with a MEGA+key shortcut. Each one wraps a selection or inserts a template.
 - **Preview (CTRL+U):** headings in rainbow colours with rules, bold, italic, code, links, nested lists, block quotes, fenced code, image placeholders and rules, in 40 or 80 columns.
 - **Loading screen:** balanced MEGA65 rainbow strips on both sides of the title (it can be turned off in Prefs).
 - **Preferences** (a framed window over the editor or the preview, with live theme changes): 4 editor themes (Classic MEGA65 Blue is the default, then Dark Charcoal, Retro Amber and Retro Green), a preview theme you pick separately, LF or CRLF line endings, autosave on or off with an interval (5 minutes by default), SID sounds (On by default), the loading screen, an On/Off switch for each status bar item, and Line numbers (Off by default). They're saved as `MM.CFG` on the floppy.
@@ -74,6 +81,7 @@ The MEGA65 Hyppo DOS can't create SD files or make them longer. To save on the S
 | Action | Keys |
 |---|---|
 | Menus | CTRL+P / MEGA+P, or click the menu bar |
+| Select text | SHIFT + cursor keys (left SHIFT for LEFT / UP); cursor keys alone clear it |
 | Word back / forward | MEGA+LEFT / MEGA+RIGHT |
 | Top / bottom of the document | MEGA+UP / MEGA+DOWN (also CLR = top) |
 | Help / About | CTRL+A / F1, Help > About |
@@ -85,14 +93,19 @@ The MEGA65 Hyppo DOS can't create SD files or make them longer. To save on the S
 | Go to line, outline | CTRL+G, CTRL+O |
 | Floppy save / load | CTRL+D / CTRL+L (F3 / F4) |
 | SD save / load | CTRL+B / CTRL+R (F5 / F6) |
+| Headings 1 / 2 / 3 | MEGA+1 / MEGA+2 / MEGA+3 |
 | Bold / italic | MEGA+B / MEGA+I |
+| Inline code / code block | MEGA+T / MEGA+M |
+| Bullet / numbered list | MEGA+* / MEGA++ |
+| Blockquote / link / image | MEGA+@ / MEGA+J / MEGA+S |
+| Horizontal rule | MEGA+- |
 | Quit | ESC / CTRL+Q / RUN/STOP |
 
 The full guide is the [User's Manual](docs/USER-MANUAL.md).
 
 ## Build
 
-`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 53,261 bytes, `$2001-$F00B`; the overlay store inside it is compressed and unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
+`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 53,956 bytes, `$2001-$F2C2`; the overlay store inside it is compressed, follows the resident code, and is unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
 
 ## Roadmap
 

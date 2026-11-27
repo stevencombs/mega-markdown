@@ -212,8 +212,8 @@ sd_closedir:
 	rts
 
 ; void store_unpack(uint16_t len)   (v1.01)
-; Unpack the compressed store (tools/packstore.py: "MMZ" at $B800, then the
-; LZ stream) from bank-0 RAM at $B803 into bank 1 at $12000 (STORE_BANK),
+; Unpack the compressed store (tools/packstore.py: "MMZ" at __hi_end (v1.03;
+; $B800 before), then the LZ stream) from bank-0 RAM at __hi_end + 3 into bank 1 at $12000 (STORE_BANK),
 ; len bytes. 32-bit [zp],z pointers read the RAM under I/O and the KERNAL
 ; as DLOAD filled it. Stream: c < $80: c+1 literal bytes; c >= $80: copy
 ; (c & $7F) + 4 bytes from a 16-bit offset back in the output.
@@ -227,9 +227,9 @@ store_unpack:
 	clc
 	adc #$20
 	sta __rc17
-	lda #$03
+	lda #mos16lo(__hi_end+3)   ; v1.03: the store follows the hi code
 	sta __rc4
-	lda #$B8
+	lda #mos16hi(__hi_end+3)
 	sta __rc5
 	lda #0
 	sta __rc6

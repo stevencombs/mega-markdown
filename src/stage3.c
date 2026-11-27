@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - resident Stage 3 helpers: themes, overlays,
+ * MEGA#Markdown v1.03 - resident Stage 3 helpers: themes, overlays,
  * preferences defaults, SID sounds, RTC, autosave and crash recovery.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
@@ -25,20 +25,29 @@ void apply_theme(uint8_t t)
 }
 
 /* ---- Overlays ------------------------------------------------------------ */
-extern char __ovp_lma[], __ovp_size[], __ovu_lma[], __ovu_size[], __ovx_lma[], __ovx_size[];
+/* Offsets in the store image and sizes (absolute symbols, ld/link.ld). */
+extern char __ovp_off[], __ovp_size[], __ovu_off[], __ovu_size[], __ovx_off[], __ovx_size[],
+    __ovm_off[], __ovm_size[];
 static uint8_t ovl_cur = 0xFF;
 void ovl_load(uint8_t id)
 {
-    static char *const lma[3] = {__ovp_lma, __ovu_lma, __ovx_lma};
-    static char *const size[3] = {__ovp_size, __ovu_size, __ovx_size};
+    static char *const off[4] = {__ovp_off, __ovu_off, __ovx_off, __ovm_off};
+    static char *const size[4] = {__ovp_size, __ovu_size, __ovx_size, __ovm_size};
     if (id == ovl_cur) return;
-    lcopy(STORE_PHYS(lma[id]), STORE_VMA, (uint16_t)size[id]);
+    lcopy(STORE_OFF(off[id]), STORE_VMA, (uint16_t)size[id]);
     ovl_cur = id;
+}
+
+/* The drop-down menus run in the menu overlay (v1.03). */
+uint8_t menu_run(uint8_t m, uint8_t by_mouse)
+{
+    ovl_load(OV_M);
+    return menu_ov(m, by_mouse);
 }
 
 void format_cmd(uint8_t c)
 {
-    ovl_load(OV_X);
+    ovl_load(OV_M);
     format_ov(c);
 }
 
@@ -59,10 +68,10 @@ void preview(void)
     apply_theme(prefs.theme);
 }
 
-/* MEGA+cursor keys: the code is in the files/Format overlay. */
+/* MEGA+cursor keys: the code is in the menu/Format overlay (v1.03). */
 __attribute__((noinline)) void ctrl_move(uint8_t k, uint8_t back)
 {
-    ovl_load(OV_X);
+    ovl_load(OV_M);
     ctrl_move_ov(k, back);
 }
 
@@ -119,7 +128,7 @@ void autosave_tick(void)
     uint32_t L;
     if (as_last == 0xFFFF) as_last = n;
     if (!prefs.autosave || !dirty) { as_last = n; return; }
-    d = (uint16_t)((n + 1440 - as_last) % 1440);
+    d = (uint16_t)(n >= as_last ? n - as_last : n + 1440 - as_last);
     if (d < prefs.as_min) return;
     as_last = n;
     L = text_len();

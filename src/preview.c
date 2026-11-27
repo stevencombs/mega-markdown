@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - Preview: the document rendered with colours, in 40
+ * MEGA#Markdown v1.03 - Preview: the document rendered with colours, in 40
  * or 80 columns. Headings, bold, italic, inline code, fenced code blocks,
  * nested lists, block quotes, links, images (as [IMG: alt]) and rules.
  * Tables are not rendered (out of scope for v1.0).
@@ -37,12 +37,12 @@ static void flush(void)
 {
     uint8_t *d;
     if (!counting && rowi >= skip && y < TEXT_ROWS) {
-        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
+        d = SCREEN + row_off[y + TEXT_TOP];
         memcpy(d, rb_c, rlen);
         memset(d + rlen, ' ', cols - rlen);
         /* a DMA count of 0 means 64 KB: skip empty copies/fills */
-        if (rlen) lcopy((uint32_t)rb_k, COLRAM + (uint32_t)(y + TEXT_TOP) * cols, rlen);
-        if (rlen < cols) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + rlen, P_TEXT, cols - rlen);
+        if (rlen) lcopy((uint32_t)rb_k, COLRAM + row_off[y + TEXT_TOP], rlen);
+        if (rlen < cols) lfill(COLRAM + row_off[y + TEXT_TOP] + rlen, P_TEXT, cols - rlen);
         y++;
     }
     if (rlen > maxlen) maxlen = rlen;

@@ -24,7 +24,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-TITLE = "MEGA#Markdown v1.02"
+TITLE = "MEGA#Markdown v1.03"
 results = []
 P_THEME, P_PTHEME, P_CRLF, P_AS, P_ASMIN, P_SOUND, P_SPLASH = 1, 2, 3, 4, 5, 6, 7
 P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI, P_LNUM = 8, 9, 10, 11, 12, 13, 14
@@ -429,15 +429,15 @@ def unpack(z, size):  # tools/packstore.py stream format
     return bytes(o)
 
 
-img = unpack(prg[2 + 0xB800 - 0x2001 + 3:], end - 0xB800)
+img = unpack(prg[2 + sym["__hi_end"] - 0x2001 + 3:], end - 0xB800)  # v1.03: the store follows the hi code
 bank1 = x.peek(0x12000, end - 0xB800)
 check("store unpacked to bank 1 ($12000-$%05X)" % (0x12000 + end - 0xB800 - 1), bank1 == img)
 x.key("ctrl+u"); settle(1.5)
 check("Preview overlay works after DLOAD", "Autosave me please." in "".join(x.screen()))
 x.key("Escape"); settle(1)
 x.key("ctrl+a"); settle(1)
-check("Help overlay works after DLOAD", find_row("HELP 1/2") > 0)
-x.key("space"); settle(0.4); x.key("space"); settle(0.8)
+check("Help overlay works after DLOAD", find_row("HELP 1/3") > 0)
+x.key("space"); settle(0.4); x.key("space"); settle(0.4); x.key("space"); settle(0.8)  # v1.03: 3 pages
 x.key("Escape"); settle(0.8)
 x.key("d"); settle(10)
 c = x.cols()

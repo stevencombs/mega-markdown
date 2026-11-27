@@ -1,10 +1,11 @@
 /*
- * MEGA#Markdown v1.02 - VIC-IV text screen, keyboard queue, small helpers.
+ * MEGA#Markdown v1.03 - VIC-IV text screen, keyboard queue, small helpers.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
 
 uint8_t cols = 80;
+uint16_t row_off[25];
 char msg[48];
 
 char *put_str(char *d, const char *s)
@@ -52,6 +53,7 @@ static void wait_frame(void)
 void set_mode(uint8_t c)
 {
     cols = c;
+    { uint8_t i; uint16_t o = 0; for (i = 0; i < 25; i++) { row_off[i] = o; o += c; } }
     POKE(0xD02F, 0x47); /* VIC-IV knock */
     POKE(0xD02F, 0x53);
     POKE(0xD05D, PEEK(0xD05D) | 0x80); /* hot registers on: let the VIC-IV recalc */
@@ -91,7 +93,7 @@ void set_mode(uint8_t c)
     POKE(0xD021, COL_BG);
     lfill(COLRAM, COL_MENU, c);
     lfill(COLRAM + c, COL_TEXT, (size_t)c * TEXT_ROWS);
-    lfill(COLRAM + (uint32_t)c * STATUS_ROW, COL_STATUS, c);
+    lfill(COLRAM + row_off[STATUS_ROW], COL_STATUS, c);
     spr_setup();
 }
 
@@ -215,7 +217,7 @@ void video_init(void)
 
 void draw_text_at(uint8_t x, uint8_t y, const char *s, uint8_t inv)
 {
-    uint8_t *d = SCREEN + (uint16_t)y * cols + x;
+    uint8_t *d = SCREEN + row_off[y] + x;
     while (*s && x < cols) {
         *d++ = (uint8_t)(*s++) | inv;
         x++;
@@ -224,19 +226,19 @@ void draw_text_at(uint8_t x, uint8_t y, const char *s, uint8_t inv)
 
 void clear_rows(uint8_t from, uint8_t to)
 {
-    memset(SCREEN + (uint16_t)from * cols, ' ', (uint16_t)(to - from) * cols);
-    if (to > from) lfill(COLRAM + (uint32_t)from * cols, COL_TEXT, (uint16_t)(to - from) * cols);
+    memset(SCREEN + row_off[from], ' ', (uint16_t)(to - from) * cols);
+    if (to > from) lfill(COLRAM + row_off[from], COL_TEXT, (uint16_t)(to - from) * cols);
 }
 
 void row_colour(uint8_t y, uint8_t col)
 {
-    lfill(COLRAM + (uint32_t)y * cols, col, cols);
+    lfill(COLRAM + row_off[y], col, cols);
 }
 
 /* Draw s (padded) as the inverted status bar. */
 void status_line(const char *s)
 {
-    uint8_t i = 0, *d = SCREEN + (uint16_t)STATUS_ROW * cols;
+    uint8_t i = 0, *d = SCREEN + row_off[STATUS_ROW];
     while (*s && i < cols) d[i++] = (uint8_t)*s++ | 0x80;
     while (i < cols) d[i++] = ' ' | 0x80;
 }

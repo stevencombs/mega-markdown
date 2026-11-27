@@ -27,9 +27,10 @@ INC="-I $TC/mega65-libc-install/include"
 "$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/ui.o src/ui.c
 "$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/files.o src/files.c
 "$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/format.o src/format.c
+"$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/menus.o src/menus.c
 "$CC" -Oz -flto -Wl,--no-check-sections -Wall -Wextra -Wl,-Map,build/mega-markdown.map \
   -I "$TC/mega65-libc-install/include" \
-  -o build/mega-markdown.prg src/editor.c src/buffer.c src/undo.c src/video.c src/io.c src/font.c src/menu.c src/stage3.c src/sys.s build/preview.o build/ui.o build/files.o build/format.o \
+  -o build/mega-markdown.prg src/editor.c src/buffer.c src/undo.c src/video.c src/io.c src/font.c src/menu.c src/stage3.c src/sys.s build/preview.o build/ui.o build/files.o build/format.o build/menus.o \
   -T "$PWD/ld/link.ld" -L "$TC/llvm-mos/mos-platform/mega65/lib" -L "$TC/mega65-libc-install/lib" -lmega65libc
 python3 tools/packstore.py build/mega-markdown.prg.elf build/mega-markdown.prg \
   "$TC/llvm-mos/bin/llvm-objcopy" "$TC/llvm-mos/bin/llvm-readelf"
