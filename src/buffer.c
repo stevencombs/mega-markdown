@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - gap buffer in chip RAM (banks 4-5).
+ * MEGA#Markdown v1.03 - gap buffer in chip RAM (banks 4-5).
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  *
  * The text lives in one gap buffer at BUF_BASE. Logical position p is the
