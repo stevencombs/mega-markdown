@@ -1,7 +1,7 @@
-# MEGA#Markdown v1.02: User's Manual
+# MEGA#Markdown v1.03: User's Manual
 
 ```
-    **** MEGA#MARKDOWN V1.02 ****
+    **** MEGA#MARKDOWN V1.03 ****
  PUBLISHED BY RETROCOMBS MEDIA, LLC
   64K WORDS OF IDEAS FREE. READY.
 ```
@@ -36,7 +36,7 @@ The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yello
  # My first note                                                <- your text
  * shopping                                                       (rows 1-23)
  * more shopping_
- MEGA#Markdown 1.02 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+ MEGA#Markdown 1.03 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
 ```
 
 The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
@@ -58,11 +58,19 @@ Like the C128 core, **CAPS LOCK** picks the width: key down is 80 columns, key u
 
 ### 2.1 Selecting, copying and pasting
 
-1. Put the cursor at one end and press **CTRL+K** (mark).
-2. Move to the other end. The selection shows in reverse.
-3. **CTRL+C** copies, **CTRL+X** cuts, and **CTRL+V** pastes at the cursor.
+**The quick way (v1.03): hold SHIFT and press the cursor keys.** The selection starts where the cursor is and grows or shrinks as you move: SHIFT+RIGHT / SHIFT+LEFT a character at a time, SHIFT+DOWN / SHIFT+UP a row at a time. It shows in reverse, in yellow, and the status bar shows `SEL`. Press a cursor key **without** SHIFT and the selection goes away (the cursor moves as usual).
 
-With no mark, copy and cut take the whole line. ESC clears a mark.
+Use the **left SHIFT** key with LEFT and UP. The MEGA65 itself sends the LEFT and UP keys as "right SHIFT + RIGHT / DOWN", so right SHIFT + LEFT looks just like LEFT on its own and moves without selecting. Right SHIFT works with RIGHT and DOWN.
+
+With text selected:
+
+- **CTRL+C** copies, **CTRL+X** cuts, and **CTRL+V** pastes at the cursor (over the selection, if there is one).
+- **DEL** (or INST) deletes it, and typing replaces it. Each is one undo step.
+- Any **Format** item or shortcut (Chapter 3) wraps it, for example MEGA+B makes it `**bold**`.
+
+**The Mark way:** put the cursor at one end and press **CTRL+K** (mark), then move to the other end with the cursor keys (no SHIFT needed; a Mark selection keeps growing with the plain cursor keys). Press CTRL+K again to drop it.
+
+With nothing selected, copy and cut take the whole line. ESC clears a selection.
 
 ### 2.2 Undo and redo
 
@@ -85,12 +93,32 @@ Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGH
 |---|---|
 | **File** | New, Open..., Save, Save as..., Save to floppy, Load from floppy, Save to SD card, Load from SD card, Quit |
 | **Edit** | Undo, Redo, Mark selection, Cut, Copy, Paste, Find, Find next, Replace, Go to line |
-| **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image |
+| **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule |
 | **View** | Preview, 80/40 columns, Heading outline |
 | **Prefs** | Preferences..., Next theme |
-| **Help** | Keys, About |
+| **Help** | Keys (3 pages; page 3 lists SHIFT selection and the Format shortcuts), About |
 
-**Format** is handy: with a selection it wraps the text (`**bold**`) or adds a marker to each selected line. With no selection it inserts a template with the placeholder already selected, so just type over it. MEGA+B and MEGA+I are the bold and italic shortcuts.
+**Format** is handy: with a selection it wraps the text (`**bold**`) or adds a marker to each selected line. With no selection it inserts a template with the placeholder already selected, so just type over it.
+
+### 3.1 Format shortcuts (v1.03)
+
+Every Format item has a MEGA shortcut, shown on the right of the Format menu. Hold MEGA and press the key:
+
+| Format item | Shortcut | What you get |
+|---|---|---|
+| Heading 1 / 2 / 3 | MEGA+1 / MEGA+2 / MEGA+3 | `# `, `## `, `### ` at the start of the line (each selected line) |
+| Bold | MEGA+B | `**bold**` |
+| Italic | MEGA+I | `*italic*` |
+| Inline code | MEGA+T | `` `code` `` (T for typewriter text) |
+| Code block | MEGA+M | a fenced block: ```` ``` ```` lines around the code (M for multi-line) |
+| Bullet list | MEGA+* | `* ` at the start of each line |
+| Numbered list | MEGA++ | `1. `, `2. `, ... on each line |
+| Blockquote | MEGA+@ | `> ` at the start of each line |
+| Link | MEGA+J | `[text](url)` |
+| Image | MEGA+S | `![alt](image)` (S for snapshot) |
+| Horizontal rule | MEGA+- | `---` on a line of its own, after a blank line |
+
+They do exactly what the menu item does, as one undo step, and wrap or prefix the selection if you have one. The other MEGA keys keep their jobs: MEGA+. still types `|` for tables, and the plain `*`, `+`, `@` and `-` keys still type those characters. (MEGA+0 gives the same key code as MEGA+1 on the MEGA65, so it also makes a Heading 1.)
 
 With the mouse, click a menu title, then an item. Click in the text to move the cursor there.
 
@@ -204,6 +232,7 @@ ESC, CTRL+Q or RUN/STOP quits to BASIC 65. ESC first clears a selection. Unsaved
 | Status bar shows an odd date | Set the MEGA65 clock in the Configure utility. |
 | The typing tick is too much | Prefs > Preferences..., SID sounds: Off, then Save preferences. |
 | A file is missing from Open | The `.md only` filter may be on: press M in the file list. |
+| SHIFT+LEFT or SHIFT+UP moves without selecting | Use the left SHIFT key (Chapter 2.1). |
 
 Happy writing! From all of us at retroCombs Media, LLC.
 

@@ -1,6 +1,61 @@
-# MEGA#Markdown v1.0 / v1.01 / v1.02: release notes
+# MEGA#Markdown v1.0 / v1.01 / v1.02 / v1.03: release notes
 
-v1.02 built and tested on Nov 26, 2026 (build string `1.02`), on top of v1.01 (build string `1.01`) and v1.0 (build string `1.0`), all the same day. Published by retroCombs Media, LLC. MIT License.
+v1.03 built and tested on Nov 27, 2026 (build string `1.03`), on top of v1.02 (build string `1.02`), v1.01 (build string `1.01`) and v1.0 (build string `1.0`), built on Nov 26, 2026. Published by retroCombs Media, LLC. MIT License.
+
+## v1.03: SHIFT + cursor selection, Format shortcuts
+
+- **SHIFT + cursor keys select text.** SHIFT + RIGHT / LEFT / DOWN / UP put the selection anchor at the cursor (if nothing is selected) and move the cursor, so the selection grows and shrinks; it is drawn reversed with yellow colour RAM and the status bar shows `SEL`. Cursor keys without SHIFT clear a SHIFT selection (and the selections Find and the Format placeholders make) and move as usual; a **Mark** selection (CTRL/MEGA+K) still grows with the plain cursor keys, as before. Copy, Cut, Paste, DEL / INST, typing and all Format commands use the selection (one undo step each).
+  - **How the MEGA65 sends the keys** (`matrix_to_ascii.vhdl`, User's Guide keyboard appendix, and logged in Xemu by `v103_test.py` with the CPU stopped): the C65 cursor LEFT and UP keys are sent as **right SHIFT + cursor RIGHT / DOWN** on the matrix. So the typing queue (`$D610`) and MODKEY (`$D60A` bits 0-1) give:
+
+    | Key | `$D610` | `$D60A` & 3 | `$D60F` (while down) |
+    |---|---|---|---|
+    | LEFT | `$9D` | `$02` (the built-in right SHIFT) | `$01` |
+    | RIGHT | `$1D` | `$00` | `$00` |
+    | UP | `$91` | `$02` | `$02` |
+    | DOWN | `$11` | `$00` | `$00` |
+    | left SHIFT + LEFT | `$9D` | `$03` | `$01` |
+    | left SHIFT + RIGHT | `$9D` | `$01` | `$00` |
+    | left SHIFT + UP | `$91` | `$03` | `$02` |
+    | left SHIFT + DOWN | `$91` | `$01` | `$00` |
+
+    `$D611` (held now) mirrors the same bits while the keys are down and is `$00` once they are up. So `$9D` / `$91` alone can't tell plain LEFT / UP from SHIFT + RIGHT / DOWN; `editor.c` `shift_sel()` decides from the event's MODKEY: `$01` (left SHIFT only) = select right / down; `$03` = select left / up, unless `$D60F` says the left / up key is up while the matrix (`$D614 = 0`, `$D613` bit 2 / 7) shows cursor right / down down (right SHIFT + RIGHT / DOWN in Xemu, which reports host right SHIFT as both bits); `$02` = plain LEFT / UP, unless the C65 left / up key is up (`$D60F`), the matrix cursor right / down key is down and right SHIFT is held (`$D611` bit 1): right SHIFT + RIGHT / DOWN on a real keyboard. `$1D` / `$11` with a SHIFT bit select right / down. Plain LEFT and UP therefore never select. Limitation: **right SHIFT + LEFT / UP** can't be told from plain LEFT / UP (both are just the right SHIFT bit), so they move without selecting: use the left SHIFT for those two.
+- **MEGA+key shortcuts for every Format item**, shown right-aligned in the Format menu with the single-colour MEGA glyph (all drop-down boxes are one column wider, so the longest label has 2 spaces before its shortcut):
+
+  | Format item | Shortcut | Key code / test |
+  |---|---|---|
+  | Heading 1 | MEGA+1 | `$81` (MEGA+0 gives `$81` too) |
+  | Heading 2 | MEGA+2 | `$95` |
+  | Heading 3 | MEGA+3 | `$96` |
+  | Bold | MEGA+B | `$C2` (since Stage 2) |
+  | Italic | MEGA+I | `$C9` (since Stage 2) |
+  | Inline code | MEGA+T | `$D4` |
+  | Code block | MEGA+M | `$CD` |
+  | Bullet list | MEGA+* | `*` + MEGA bit |
+  | Numbered list | MEGA++ | `+` + MEGA bit |
+  | Blockquote | MEGA+@ | `@` + MEGA bit |
+  | Link | MEGA+J | `$CA` |
+  | Image | MEGA+S | `$D3` |
+  | Horizontal rule (new item) | MEGA+- | `-` + MEGA bit |
+
+  The letters and digits were the free MEGA codes (MEGA+4 is 80/40, MEGA+A-I, K, L, N-R, U-Z are taken; MEGA+H is a second Replace key). `*`, `+`, `@` and `-` type the same character with or without MEGA, so taking them with the MEGA bit loses nothing; MEGA+. (`|`), MEGA+: / ; (`{` `}`), MEGA+, (`~`), MEGA+/ (`\`), MEGA+= (`_`) and MEGA+left-arrow (`` ` ``) keep typing their characters. Each shortcut runs the same `format_ov()` code as the menu item: one undo step, wrapping / prefixing the selection.
+- **Horizontal rule** (new Format item): `---` on a line of its own after a blank line (so it isn't read as a heading underline); the cursor goes below it.
+- **Help** has 3 pages (`HELP 1/3`); page 3 lists the selection keys and the Format shortcuts.
+- **Memory: a fourth overlay and a tighter PRG.** The drop-down menus (`menus.c`, new), the Format code and the MEGA+cursor jumps moved into a new menu overlay (`.ovm`); the menu tables stay resident. The file-selector overlay now holds only the file selector. Because the hi region was padded to `$B800` in the PRG, the compressed store now starts right after the resident hi code (`__hi_end`, `TRIM(hi)` in `ld/link.ld`; `store_unpack` and `main()` find the magic there), so free hi space is no longer wasted. The font is first in the store image (its address must stay 16-bit) and the overlays are found by offset (`__ov?_off`), because the store image now runs past `$FFFF`. The store copy in bank 1 grew to `$12000-$172CD`, so the file-browser list moved from `$17000` to **`$18000`**.
+
+### v1.03 tests
+
+Xemu `20260129235930-master`, Steven's ROM `V999422` (ROM kept outside the repo), against the final 53,927-byte PRG:
+
+| Suite | Result |
+|---|---|
+| `tests/xemu/v103_test.py` (v1.03: raw key registers, SHIFT selection, Format shortcuts, menu display, version, overlays) | 128 passed, 0 failed |
+| `tests/xemu/v101_test.py` (v1.01 + v1.02) | 100 passed, 0 failed |
+| `tests/xemu/v1_full_test.py` (v1.0 features) | 78 passed, 0 failed |
+| `tests/xemu/stage1_test.py` (Stage 1 regression) | 59 passed, 0 failed |
+| `tests/xemu/stage2_test.py` (Stage 2 regression) | 90 passed, 0 failed |
+| **Total** | **455 passed, 0 failed** |
+
+Logs and screenshots: `/workspace/mega-markdown-v1-20261126/v1.03/`. Test changes for v1.03: help now has 3 pages (stage 1/2 and v1.0 suites page through 3), the version strings are `1.03`, and `v1_full_test.py` finds the compressed store at `__hi_end`.
 
 ## v1.02: MEGA+cursor keys, file selector window, line numbers
 
@@ -54,28 +109,29 @@ Xemu `20260129235930-master`, Steven's ROM `V999422`: `v101_test.py` 57 passed, 
 - **Autosave + crash recovery:** when the text is unsaved and the interval has passed, the text is copied to Attic RAM (`$8000100`, with a header `MMR1` + length + flag at `$8000000`). On the next start the editor offers `RECOVER n BYTES FROM LAST TIME? Y/N`. Save, load, New and Quit mark the copy clean.
 - **SID sounds** (off by default): a menu click, a typing tick and a save chime on SID 1 (`$D400-$D418`). When sounds are off, nothing is written to the SID.
 
-## Memory map (v1.02 build)
+## Memory map (v1.03 build)
 
 | Region | Range | Used | Free |
 |---|---|---|---|
-| BASIC header + low code + rodata + `.data` image | `$2001-$9D8B` | 31.9 KB | 116 bytes before `$9E00` |
+| BASIC header + low code + rodata + `.data` image | `$2001-$9C24` | 31.5 KB | 475 bytes before `$9E00` |
 | Soft stack | `$9E00-$9FFF` | 512 bytes | - |
-| Resident high code (`HI_CODE`: menus + frame, find/replace, go to, outline, status bar, line-number gutter, Stage 3 helpers) | `$A000-$B7DE` | 6,111 bytes | 33 bytes before `$B800` |
-| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 5,826 bytes (Preview) | 318 bytes |
-| **Compressed store in the PRG** (`MMZ` + LZ stream) | `$B800-$F00B` | 14,348 bytes | 1,780 bytes before `$F6FF` |
-| **Store image** (unpacked; addresses the linker gives the overlays) | `$B800-$FF2E` | 18,223 bytes | 209 bytes before `$FFFF` |
-| - `.ovp` Preview overlay | image `$B800` | 5,826 bytes | |
-| - `.ovu` UI overlay (help, About, loading screen, Prefs window, prompts) | image `$CEC2` | 5,558 bytes | |
-| - `.ovx` file selector window + Format + MEGA+cursor moves | image `$E478` | 5,815 bytes | |
-| - font (copied to `$5F000`) | image `$FB2F` | 1,024 bytes | |
-| Variables (`.data/.bss/.noinit`) | `$1600-$1C80` | 1,665 bytes | reserved region ends `$1DFF` |
+| Resident high code (`HI_CODE`: menu bar, frame and mouse, menu tables, find/replace, status bar, line-number gutter, SHIFT selection and Format key checks, Stage 3 helpers) | `$A000-$B244` | 4,677 bytes | 1,467 bytes before `$B800` |
+| **Compressed store in the PRG** (`MMZ` + LZ stream, right after the hi code) | `$B245-$F2A5` | 16,481 bytes | **1,114 bytes before `$F6FF`** |
+| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 6,051 bytes (UI) | 93 bytes |
+| **Store image** (unpacked; offsets from `$B800`) | `$B800-$10ACD` | 21,198 bytes | 3,378 bytes before bank 1 `$18000` |
+| - font (copied to `$5F000`) | image `$B800` | 1,024 bytes | |
+| - `.ovp` Preview overlay | image `$BC00` | 5,826 bytes | 318 bytes |
+| - `.ovu` UI overlay (help, About, loading screen, Prefs window, prompts) | image `$D2C2` | 6,051 bytes | 93 bytes |
+| - `.ovx` file selector window | image `$EA65` | 2,943 bytes | 3,201 bytes |
+| - `.ovm` menus + Format + MEGA+cursor jumps (v1.03) | image `$F5E4` | 5,354 bytes | 790 bytes |
+| Variables (`.data/.bss/.noinit`) | `$1600-$1C75` | 1,654 bytes | reserved region ends `$1DFF` |
 | Hyppo transfer page (file name, dirent) | `$1E00-$1EFF` | - | - |
-| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$1672E` | | |
-| File browser list (128 x 32 bytes) | bank 1 `$17000-$17FFF` | | |
+| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$172CD` | | |
+| File browser list (128 x 32 bytes) | bank 1 `$18000-$18FFF` (v1.02: `$17000`) | | |
 | Text buffer, undo, clipboard, font, outline, sprites | banks 4-5 (as Stage 2) | | |
 | Autosave recovery copy | Attic RAM `$8000000+` | | |
 
-**PRG:** 53,261 bytes, `$2001-$F00B` (v1.01: 52,745 bytes, `$2001-$EE07`). BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL; the tests compare `$D000-$F00B` after a real `DLOAD` and the unpacked bank-1 store byte for byte. `main()` first copies `.data` to `$1600` and unpacks the store. (v1.0 for comparison: 54,086 bytes, `$2001-$F344`, store copied uncompressed.)
+**PRG:** 53,927 bytes, `$2001-$F2A5` (v1.02: 53,261 bytes, `$2001-$F00B`; v1.01: 52,745 bytes, `$2001-$EE07`). BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL; the tests compare `$D000-$F00B` after a real `DLOAD` and the unpacked bank-1 store byte for byte. `main()` first copies `.data` to `$1600` and unpacks the store. (v1.0 for comparison: 54,086 bytes, `$2001-$F344`, store copied uncompressed.)
 
 ## Bugs found and fixed in Stage 3
 
@@ -103,7 +159,7 @@ All three suites were run against the final 54,086-byte PRG in Xemu with the MEG
 
 1. **DLOAD into `$D000-$F6FF`** on a real MEGA65 with ROM 920413. Checked in Xemu with Steven's ROM `V999422` (HW IEC test ROM, 2026-07-06). Confirm that a 54 KB PRG loads under I/O on a real KERNAL.
 2. **Freezer slot:** freeze and resume with the editor running (the store copy in bank 1 and the overlays are in chip RAM, so they should come back; the Attic RAM recovery copy does not, by design).
-3. **Bank 1 `$12000-$17FFF`** (BASIC arrays/strings) used while we run: after quitting to BASIC, use `NEW`/`CLR` before running another BASIC program.
+3. **Bank 1 `$12000-$18FFF`** (BASIC arrays/strings; v1.03 adds `$18000-$18FFF` for the file list) used while we run: after quitting to BASIC, use `NEW`/`CLR` before running another BASIC program.
 4. **RTC** date and clock on R3/R4/R5/R6 boards (I2C RTC mirrored at `$FFD7110`). The hours mask `& $3F` assumes 24-hour mode.
 5. **Attic RAM recovery** after a real reset (Attic RAM is HyperRAM/SDRAM; Nexys boards have none, so recovery is silently skipped).
 6. **SID sounds:** check by ear (Xemu tests can only check that `sound()` ran).
@@ -114,3 +170,7 @@ All three suites were run against the final 54,086-byte PRG in Xemu with the MEG
 11. **v1.01 MEGA key glyph:** compare it with Steven's reference image on a real screen (designed from a description of the image).
 12. **v1.01 store unpack at start-up** on real hardware: reading the compressed store under I/O and the KERNAL with 32-bit `[zp],z` pointers (checked byte for byte in Xemu after `DLOAD`), and how long it takes (it is instant in Xemu).
 13. **v1.02 line numbers** on a real screen: the gutter colour (theme menu / frame colour) is easy to read in all four themes.
+14. **v1.03 SHIFT + cursor keys on the physical keyboard:** that the dedicated LEFT / UP keys give `$9D` / `$91` with MODKEY `$02` and set `$D60F` bit 0 / 1, and that left SHIFT + each of the four cursor keys selects in the right direction (MODKEY `$03` for LEFT / UP, `$01` for RIGHT / DOWN). Checked in Xemu only (`v103_test.py` logs the registers).
+15. **v1.03 right SHIFT + RIGHT / DOWN** on the physical keyboard: MODKEY `$02` like a plain LEFT / UP, told apart by `$D60F` (left / up key up), the matrix cursor right / down key (`$D614 = 0`, `$D613` bit 2 / 7) and `$D611` bit 1. Check that a quick tap of plain LEFT / UP never selects (if the hardware clears `$D60F` before the built-in right SHIFT bit when the key comes up, a very fast tap could be taken as right SHIFT + RIGHT). Right SHIFT + LEFT / UP moving without selecting is expected (documented).
+16. **v1.03 MEGA+1 / 2 / 3, T, M, J, S, *, +, @, -** on the physical keyboard give the codes in the table above (MEGA+digits are the C65 colour codes `$81`, `$95`, `$96`).
+17. **v1.03 bank 1 `$18000-$18FFF`** for the file list: that nothing else (Freezer, DOS) uses it while the editor runs.
