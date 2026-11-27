@@ -17,7 +17,9 @@
 3. The Format menu shows every shortcut (MEGA glyph + key) right-aligned
    with at least 2 spaces after the longest label, inside the screen, in
    80 and 40 columns; Format > Horizontal rule from the menu.
-4. Version 1.03: status bar, loading screen, About, Help page 3; the menu
+4. Version 1.03: status bar, loading screen, About, Help page 3, Help as
+   a floating window (Tier 1: 3 pages, frame / title / text placement in 80
+   and 40 columns, editor text kept around it, clean redraw); the menu
    overlay (v1.03) swaps cleanly with the preview, Prefs and file overlays;
    the store fits bank 1 below the file list at $18000.
 
@@ -433,25 +435,83 @@ x.key("ctrl+p"); settle(0.7); x.key("Right"); x.key("Right"); settle(0.8)
 check("4. Format menu opens again after the preview", find_row("Horizontal rule") > 0)
 x.key("Escape"); settle(0.8)
 x.key("ctrl+a"); settle(1.0)
+FR = (0x02, 0x03, 0x04, 0x05, 0x06, 0x07)   # frame glyphs (mm.h G_HLINE..G_BR)
+
+
+def colour(row, col):
+    return x.peek(0xFF80000 + row * x.cols() + col, 1)[0] & 0x0F
+
+
+def help_frame(c, page):
+    """Help as a floating window (v1.03 Tier 1): frame rows 1-23, 44 wide
+    centred at 80 columns (cols 18-61), the full 40 at 40 columns."""
+    x0, x1 = (18, 61) if c == 80 else (0, 39)
+    top, bot = raw(1), raw(23)
+    check("H. %d col page %d: frame corners at cols %d/%d, rows 1/23" % (c, page, x0, x1),
+          top[x0] == 0x04 and top[x1] == 0x05 and bot[x0] == 0x06 and bot[x1] == 0x07,
+          (top[x0], top[x1], bot[x0], bot[x1]))
+    sides = all(raw(r)[x0] == 0x03 and raw(r)[x1] == 0x03 for r in (2, 12, 22))
+    check("H. %d col page %d: frame sides" % (c, page), sides)
+    check("H. %d col page %d: frame in the menu colour, title in the accent colour" % (c, page),
+          colour(1, x0) == u8("th_menu") and colour(1, x0 + 3) == u8("th_head"),
+          (colour(1, x0), colour(1, x0 + 3), u8("th_menu"), u8("th_head")))
+    title = {1: "MEGA#Markdown 1.03   HELP 1/3", 2: "HELP 2/3", 3: "SELECTING TEXT (v1.03)   HELP 3/3"}[page]
+    r1 = x.screen()[1]
+    check("H. %d col page %d: title on the top frame row" % (c, page), r1.find(" " + title + " ") == x0 + 2, r1)
+    return x0, x1
+
+
+# 80 columns: the editor text stays visible left and right of the window
+x0, x1 = help_frame(80, 1)
+rows = x.screen()
 check("4. Help page 1/3 with the version", find_row("MEGA#Markdown 1.03   HELP 1/3") >= 1)
 check("4. Help page 1 points to the Format shortcuts", find_row("Format: MEGA+key shortcuts (page 3)") > 0)
+check("H. 80 col: editor text visible left of the Help window", rows[1][:7] == "# Title" and rows[3][:12] == "Some *text*.", (rows[1][:18], rows[3][:18]))
+r = find_row("CTRL+P / MEGA+P  menus", rows)
+check("H. 80 col page 1: text 3 columns inside the frame", r > 1 and rows[r].find("CTRL+P / MEGA+P  menus") == x0 + 3 and rows[2].find("(c) 2027 retroCombs Media") == x0 + 3, rows[r])
+check("H. 80 col page 1: last line inside the frame", find_row("Any key: next page") == 22)
+x.shot(os.path.join(OUT, "v103-09-help-window-page1-80col.png"))
 x.key("space"); settle(0.8)
+help_frame(80, 2)
 check("4. Help page 2", find_row("CTRL+Z / MEGA+Z") > 0 and find_row("Any key: next page") > 0)
+rows = x.screen()
+check("H. 80 col page 2: all 21 lines inside the window", rows[2].find("CTRL+Z / MEGA+Z  undo (20 steps)") == x0 + 3 and rows[22].find("Any key: next page") == x0 + 3, (rows[2], rows[22]))
+x.shot(os.path.join(OUT, "v103-10-help-window-page2-80col.png"))
 x.key("space"); settle(0.8)
+help_frame(80, 3)
 rows = x.screen()
 check("4. Help page 3/3: SHIFT selection and the Format shortcuts",
       find_row("HELP 3/3", rows) > 0 and find_row("SHIFT+cursor keys  select text", rows) > 0
       and all(find_row(s, rows) > 0 for s in ("MEGA+1/2/3  heading 1, 2, 3", "MEGA+T inline code", "MEGA+M code block",
                                                "MEGA+* bullet     MEGA++ numbered", "MEGA+@ blockquote MEGA+J link",
                                                "MEGA+S image", "MEGA+- horizontal rule")))
+check("H. 80 col page 3: editor text still visible around the window", rows[3][:12] == "Some *text*.", rows[3][:18])
 x.shot(os.path.join(OUT, "v103-06-help-page3.png"))
+x.shot(os.path.join(OUT, "v103-11-help-window-page3-80col.png"))
 x.key("space"); settle(0.8)
 check("4. Help closes back to the text", find_row("Some *text*.") > 0)
+clean = all(not any(b in FR for b in raw(r)) for r in range(1, 24))
+check("H. 80 col: Help closes cleanly (no frame left on rows 1-23)", clean)
+rows = x.screen()
+check("H. 80 col: editor redrawn after Help", rows[1].rstrip() == "# Title" and rows[3].rstrip().startswith("Some *text*."), (rows[1].rstrip(), rows[3].rstrip()))
+check("H. status bar back after Help", "UNTITLED.MD" in x.status(), x.status().strip())
 to40()
-x.key("ctrl+a"); settle(1.0); x.key("space"); settle(0.6); x.key("space"); settle(0.8)
+x.key("ctrl+a"); settle(1.0)
+help_frame(40, 1)
+rows = x.screen()
+r = find_row("CTRL+P / MEGA+P  menus", rows)
+check("H. 40 col page 1: lines fit inside the window", r > 1 and rows[r].find("CTRL+P / MEGA+P  menus") == 1 and find_row("CTRL+B / F5  save SD (NOTES.MD 64KB)", rows) > 0, rows[r])
+x.shot(os.path.join(OUT, "v103-12-help-window-page1-40col.png"))
+x.key("space"); settle(0.6)
+help_frame(40, 2)
+check("H. 40 col page 2: longest line (38 chars) not cut", find_row("CTRL+K / MEGA+K  mark: start selection") > 0)
+x.key("space"); settle(0.8)
+help_frame(40, 3)
 rows = x.screen()
 check("4. 40 col: Help page 3 lines fit (no line cut)", find_row("MEGA+- horizontal rule", rows) > 0 and find_row("Cursor keys alone clear the selection", rows) > 0 and find_row("MEGA+* bullet     MEGA++ numbered", rows) > 0)
 x.key("space"); settle(0.8)
+clean = all(not any(b in FR for b in raw(r)) for r in range(1, 24))
+check("H. 40 col: Help closes cleanly", clean and find_row("Some *text*.") > 0)
 to80()
 menu(5, 1); settle(1.5)
 rows = x.screen()

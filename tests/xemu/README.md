@@ -35,8 +35,10 @@ columns), Copy / Cut / DEL / typing / MEGA+B / Format menu on a SHIFT
 selection with one undo step each, Mark selections still growing with plain
 cursor keys, every Format MEGA+key shortcut (and MEGA+. still typing `|`),
 the Format menu showing all 13 shortcuts in 80 and 40 columns, version 1.03
-(status bar, loading screen, About, Help page 3) and overlay swaps with the
-new menu overlay. Run all five suites for a release.
+(status bar, loading screen, About, Help page 3), the floating Help window
+(frame, title, colours and text placement on all 3 pages in 80 and 40
+columns, editor text kept around it, clean redraw on close) and overlay
+swaps with the new menu overlay. Run all five suites for a release.
 
 ## v1.01 / v1.02 suite
 
