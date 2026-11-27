@@ -128,7 +128,7 @@ void autosave_tick(void)
     uint32_t L;
     if (as_last == 0xFFFF) as_last = n;
     if (!prefs.autosave || !dirty) { as_last = n; return; }
-    d = (uint16_t)((n + 1440 - as_last) % 1440);
+    d = (uint16_t)(n >= as_last ? n - as_last : n + 1440 - as_last);
     if (d < prefs.as_min) return;
     as_last = n;
     L = text_len();

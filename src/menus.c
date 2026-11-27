@@ -84,12 +84,12 @@ static void highlight(uint8_t m, uint8_t sel, uint8_t old)
     uint8_t y;
     if (old != 0xFF) { /* the old row back to white text */
         y = (uint8_t)(old + 2);
-        lfill(COLRAM + (uint32_t)y * cols + bx + 1, COL_TEXT, bw - 2);
-        if (menus[m][old].sc) lfill(COLRAM + (uint32_t)y * cols + bx + bw - 4, C_LBLUE, 2);
+        lfill(COLRAM + row_off[y] + bx + 1, COL_TEXT, bw - 2);
+        if (menus[m][old].sc) lfill(COLRAM + row_off[y] + bx + bw - 4, C_LBLUE, 2);
     }
     y = (uint8_t)(sel + 2);
     /* blue text on the yellow sprite bar behind it */
-    lfill(COLRAM + (uint32_t)y * cols + bx + 1, COL_BG, bw - 2);
+    lfill(COLRAM + row_off[y] + bx + 1, COL_BG, bw - 2);
     spr_bar((uint8_t)(bx + 1), y, (uint8_t)(bw - 2));
 }
 
@@ -137,8 +137,8 @@ uint8_t menu_ov(uint8_t m, uint8_t by_mouse)
                 spr_pointer(0, 0, 0);
             }
             if (k == 0x91) sel = sel ? (uint8_t)(sel - 1) : (uint8_t)(n - 1);
-            else if (k == 0x11 && !(PEEK(0xD611) & 0x04)) sel = (uint8_t)((sel + 1) % n);
-            else if (k == 0x1D) { m = (uint8_t)((m + 1) % NMENUS); sel = 0; redraw_box = 1; }
+            else if (k == 0x11 && !(PEEK(0xD611) & 0x04)) sel = (uint8_t)(sel + 1 < n ? sel + 1 : 0);
+            else if (k == 0x1D) { m = (uint8_t)(m + 1 < NMENUS ? m + 1 : 0); sel = 0; redraw_box = 1; }
             else if (k == 0x9D) { m = m ? (uint8_t)(m - 1) : (uint8_t)(NMENUS - 1); sel = 0; redraw_box = 1; }
             else if (k == 0x0D) { res = menus[m][sel].key; break; }
             else if (k == 0x1B || k == 0x03 || k == 0x10 || k == 0xD0 || k == 0x11) break;

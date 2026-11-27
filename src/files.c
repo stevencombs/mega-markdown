@@ -73,12 +73,7 @@ static uint8_t md_only = 0;
 
 static uint8_t fw_x, fw_w;
 
-static void fw_row(uint8_t y, const char *s, uint8_t col)
-{
-    memset(SCREEN + (uint16_t)y * cols + fw_x + 1, ' ', fw_w - 2);
-    draw_text_at((uint8_t)(fw_x + 2), y, s, 0);
-    lfill(COLRAM + (uint32_t)y * cols + fw_x + 1, col, fw_w - 2);
-}
+#define fw_row(y, s, col) win_row(fw_x, fw_w, (y), (s), (col))
 
 static uint8_t fw_close(uint8_t r)
 {
@@ -89,7 +84,7 @@ static uint8_t fw_close(uint8_t r)
 /* Returns 1 with cur_name/cur_dev set, or 0 if cancelled. */
 uint8_t files_ov(uint8_t save_as)
 {
-    uint8_t k, dev, n, all, sel = 0, first = 0, y, i, x;
+    uint8_t k, dev, n, all, sel = 0, first = 0, y, i;
     uint8_t vis[128];       /* list index of each shown entry */
     char rec[32], newname[17], head[40], *p;
     k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
@@ -114,9 +109,7 @@ uint8_t files_ov(uint8_t save_as)
         if (n && sel >= n) sel = (uint8_t)(n - 1);
         if (sel < first) first = sel;
         if (n && sel >= first + FW_L) first = (uint8_t)(sel - (FW_L - 1));
-        draw_frame(fw_x, FW_Y, fw_w, FW_H);
-        draw_text_at((uint8_t)(fw_x + 2), FW_Y, save_as ? " SAVE AS " : " OPEN FILE ", 0);
-        lfill(COLRAM + (uint32_t)FW_Y * cols + fw_x + 2, COL_HEAD, save_as ? 9 : 11);
+        win_open(fw_x, FW_Y, fw_w, FW_H, save_as ? " SAVE AS " : " OPEN FILE ");
         p = put_str(head, dev == 8 ? "FLOPPY (UNIT 8)" : "SD CARD");
         p = put_str(p, dev == 8 ? (cols == 80 ? "      " : " ") : (cols == 80 ? "              " : "         "));
         put_str(p, md_only ? "[.md only: On]" : "[.md only: Off]")[0] = 0;
@@ -126,8 +119,7 @@ uint8_t files_ov(uint8_t save_as)
             i = (uint8_t)(first + y);
             lcopy(FLIST + (uint16_t)vis[i] * 32, (uint32_t)rec, 32);
             fw_row((uint8_t)(FW_Y + 2 + y), rec, is_md(rec) ? COL_HEAD : COL_TEXT);
-            if (i == sel)
-                for (x = 1; x < fw_w - 1; x++) SCREEN[(uint16_t)(FW_Y + 2 + y) * cols + fw_x + x] |= 0x80;
+            if (i == sel) win_inv(fw_x, fw_w, (uint8_t)(FW_Y + 2 + y));
         }
         if (save_as && dev == 8)
             fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN  RETURN save  N new name  M .md only  ESC"
