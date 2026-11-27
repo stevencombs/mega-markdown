@@ -69,8 +69,8 @@ uint8_t open_menu = 0xFF;
 
 void cell(uint8_t x, uint8_t y, uint8_t ch, uint8_t col)
 {
-    SCREEN[(uint16_t)y * cols + x] = ch;
-    lpoke(COLRAM + (uint32_t)y * cols + x, col);
+    SCREEN[row_off[y] + x] = ch;
+    lpoke(COLRAM + row_off[y] + x, col);
 }
 
 void menu_bar_draw(void)
@@ -103,7 +103,7 @@ uint8_t menu_at(uint8_t col)
 }
 
 /* A framed box (white inside, frame in the menu colour): the drop-down
- * menus and the Preferences window (ui.c). */
+ * menus and the floating windows (win_open below). */
 void draw_frame(uint8_t x0, uint8_t y0, uint8_t w, uint8_t h)
 {
     uint8_t x, y, y1 = (uint8_t)(y0 + h - 1), x1 = (uint8_t)(x0 + w - 1);
@@ -120,4 +120,27 @@ void draw_frame(uint8_t x0, uint8_t y0, uint8_t w, uint8_t h)
     cell(x1, y0, G_TR, COL_MENU);
     cell(x0, y1, G_BL, COL_MENU);
     cell(x1, y1, G_BR, COL_MENU);
+}
+
+/* v1.03 (Tier 1): shared floating-window helpers, resident so the
+ * Preferences, file selector and Help windows in the overlays share one
+ * copy: frame + title, one padded row, and the highlight bar. */
+void win_open(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *title)
+{
+    draw_frame(x, y, w, h);
+    draw_text_at((uint8_t)(x + 2), y, title, 0);
+    lfill(COLRAM + row_off[y] + x + 2, COL_HEAD, strlen(title));
+}
+
+void win_row(uint8_t x, uint8_t w, uint8_t y, const char *s, uint8_t col)
+{
+    memset(SCREEN + row_off[y] + x + 1, ' ', w - 2);
+    draw_text_at((uint8_t)(x + 2), y, s, 0);
+    lfill(COLRAM + row_off[y] + x + 1, col, w - 2);
+}
+
+void win_inv(uint8_t x, uint8_t w, uint8_t y)
+{
+    uint8_t i, *d = SCREEN + row_off[y] + x;
+    for (i = 1; i < w - 1; i++) d[i] |= 0x80;
 }

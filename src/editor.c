@@ -135,7 +135,7 @@ __attribute__((noinline)) static void ln_inc(void)
 /* Gutter of screen row y: the number (show = 1) or blank, then a space. */
 __attribute__((noinline)) static void gutter(uint8_t y, uint8_t show)
 {
-    uint8_t *d = SCREEN + (uint16_t)y * cols;
+    uint8_t *d = SCREEN + row_off[y];
     memset(d, ' ', GUTTER);
     if (show) memcpy(d, lnd, 4);
 }
@@ -238,7 +238,7 @@ static uint8_t redraw(void)
     r = top;
     for (y = 0; y < TEXT_ROWS; y++) {
         if (!full_redraw && PEEK(0xD610)) return 0;
-        d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols + gut;
+        d = SCREEN + row_off[y + TEXT_TOP] + gut;
         i = 0;
         a = b = 0;
         if (gut) gutter((uint8_t)(y + TEXT_TOP), r != END_POS && nl);
@@ -247,7 +247,7 @@ static uint8_t redraw(void)
             lim = (n == END_POS) ? L : n;
             c = 0;
             for (p = r; p < lim && i < tw; p++) {
-                c = char_at(p);
+                c = rowbuf[i];  /* v1.03: next_row() already DMA-read this row */
                 if (c == '\n') break;
                 if (c < 32 || c > 126) c = ' ';
                 if (p == gs) c |= 0x80;
@@ -265,8 +265,8 @@ static uint8_t redraw(void)
         }
         while (i < tw) d[i++] = ' ';
         row_colour(y + TEXT_TOP, COL_TEXT);
-        if (gut) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols, COL_MENU, GUTTER);
-        if (b > a) lfill(COLRAM + (uint32_t)(y + TEXT_TOP) * cols + gut + a, COL_SEL, b - a);
+        if (gut) lfill(COLRAM + row_off[y + TEXT_TOP], COL_MENU, GUTTER);
+        if (b > a) lfill(COLRAM + row_off[y + TEXT_TOP] + gut + a, COL_SEL, b - a);
     }
     menu_bar_draw();
     draw_status();
@@ -635,7 +635,7 @@ static void do_outline(void)
         row_colour(TEXT_TOP, COL_HEAD);
         for (y = 1; y < TEXT_ROWS && first + y - 1 < n; y++) {
             i = (uint8_t)(first + y - 1);
-            d = SCREEN + (uint16_t)(y + TEXT_TOP) * cols;
+            d = SCREEN + row_off[y + TEXT_TOP];
             head_get(i);
             x = (uint8_t)(1 + (hl - 1) * 2);
             p = hp;

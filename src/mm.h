@@ -14,6 +14,9 @@
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
 #define MM_VERSION "1.03"
+/* v1.03 (Tier 1): screen row offsets, row_off[y] = y * cols, filled by
+ * set_mode(), so no row address needs a software multiply. */
+extern uint16_t row_off[25];
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -264,6 +267,10 @@ uint8_t menu_run(uint8_t m, uint8_t by_mouse); /* returns a key / command or 0 *
 uint8_t menu_at(uint8_t col);    /* menu index under a menu-bar column, 0xFF none */
 void menu_bar_draw(void);
 void draw_frame(uint8_t x0, uint8_t y0, uint8_t w, uint8_t h);
+void win_open(uint8_t x, uint8_t y, uint8_t w, uint8_t h, const char *title);
+void win_row(uint8_t x, uint8_t w, uint8_t y, const char *s, uint8_t col);
+void win_inv(uint8_t x, uint8_t w, uint8_t y);
+void cell(uint8_t x, uint8_t y, uint8_t ch, uint8_t col);
 
 /* ---- format.c / preview.c ------------------------------------------------- */
 void format_cmd(uint8_t c);
