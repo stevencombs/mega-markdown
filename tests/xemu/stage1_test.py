@@ -249,7 +249,7 @@ st = x.status()
 check("80-col status shows words and chars", "words" in st and "chars" in st, st.strip())
 x.shot(OUT + "/s1-06-80col.png")
 x.key("ctrl+a"); settle(0.8); x.shot(OUT + "/s1-07-help-1.png"); x.key("space"); settle(0.8)
-x.shot(OUT + "/s1-08-help-2.png"); x.key("space"); settle(0.8)
+x.shot(OUT + "/s1-08-help-2.png"); x.key("space"); settle(0.8); x.key("space"); settle(0.8)  # v1.03: 3 pages
 x.key("alt+4"); settle(1)
 check("MEGA+4 -> 40 columns", x.cols() == 40)
 r = x.peek(0xFFD3040, 0x20)
