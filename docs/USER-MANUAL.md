@@ -96,7 +96,9 @@ Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGH
 | **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule |
 | **View** | Preview, 80/40 columns, Heading outline |
 | **Prefs** | Preferences..., Next theme |
-| **Help** | Keys (3 pages; page 3 lists SHIFT selection and the Format shortcuts), About |
+| **Help** | Keys (a window with 3 pages; page 3 lists SHIFT selection and the Format shortcuts), About |
+
+**Help** (CTRL+A / MEGA+A / F1, or Help > Keys) opens as a framed window over your text, like Preferences and the file selector: 44 columns wide and centred in 80-column mode (your text stays visible on both sides), the full width in 40-column mode. The window title shows the page (`HELP 1/3`, `HELP 2/3`, `HELP 3/3`); any key turns the page, and after page 3 the window closes and your text is drawn again as it was.
 
 **Format** is handy: with a selection it wraps the text (`**bold**`) or adds a marker to each selected line. With no selection it inserts a template with the placeholder already selected, so just type over it.
 

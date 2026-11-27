@@ -6,7 +6,8 @@
 
 - **SHIFT + cursor keys select text.** Hold SHIFT and press RIGHT / LEFT / DOWN / UP: the selection starts at the cursor and grows or shrinks as you move (reversed, in yellow, `SEL` in the status bar). Cursor keys without SHIFT clear it. Copy, cut, paste over it, DEL, typing over it and every Format item work on it. Use the **left SHIFT** with LEFT / UP (the MEGA65 sends those two keys as right SHIFT + RIGHT / DOWN).
 - **A MEGA shortcut for every Format item**, shown on the right of the Format menu with the MEGA glyph: MEGA+1/2/3 headings, MEGA+B bold, MEGA+I italic, MEGA+T inline code, MEGA+M code block, MEGA+* bullet list, MEGA++ numbered list, MEGA+@ blockquote, MEGA+J link, MEGA+S image and the new **Horizontal rule** item, MEGA+-.
-- Help has a third page with the selection keys and the Format shortcuts.
+- **Help is a window** like Preferences and the file selector: CTRL+A / F1 (or Help > Keys) opens a framed window over your text (44 columns wide in 80-column mode, the full screen width in 40) with 3 pages; page 3 lists the selection keys and the Format shortcuts. Any key turns the page, and the editor comes back as it was after page 3.
+- **Faster, leaner code** (optimization pass): screen rows no longer need a software multiply (a row-offset table), the editor redraw reuses the row it already read by DMA, and Preferences, the file selector and Help share one resident window helper. The 32-bit multiply and the 16-bit modulo routines are gone, and the low code region has 868 bytes free (475 before).
 
 ## New in v1.02
 
@@ -104,7 +105,7 @@ The full guide is the [User's Manual](docs/USER-MANUAL.md).
 
 ## Build
 
-`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 53,927 bytes, `$2001-$F2A5`; the overlay store inside it is compressed, follows the resident code, and is unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
+`bash build.sh` on Linux x86-64 (needs `curl`, `git`, `cmake`, Python 3 and `pip install d64`). It fetches llvm-mos and mega65-libc and writes `build/mega-markdown.prg` (one file, 53,956 bytes, `$2001-$F2C2`; the overlay store inside it is compressed, follows the resident code, and is unpacked to bank 1 at start-up) and `build/mega-markdown.d81`. Tests: [tests/xemu/README.md](tests/xemu/README.md).
 
 ## Roadmap
 

@@ -39,23 +39,29 @@ v1.03 built and tested on Nov 27, 2026 (build string `1.03`), on top of v1.02 (b
 
   The letters and digits were the free MEGA codes (MEGA+4 is 80/40, MEGA+A-I, K, L, N-R, U-Z are taken; MEGA+H is a second Replace key). `*`, `+`, `@` and `-` type the same character with or without MEGA, so taking them with the MEGA bit loses nothing; MEGA+. (`|`), MEGA+: / ; (`{` `}`), MEGA+, (`~`), MEGA+/ (`\`), MEGA+= (`_`) and MEGA+left-arrow (`` ` ``) keep typing their characters. Each shortcut runs the same `format_ov()` code as the menu item: one undo step, wrapping / prefixing the selection.
 - **Horizontal rule** (new Format item): `---` on a line of its own after a blank line (so it isn't read as a heading underline); the cursor goes below it.
-- **Help** has 3 pages (`HELP 1/3`); page 3 lists the selection keys and the Format shortcuts.
-- **Memory: a fourth overlay and a tighter PRG.** The drop-down menus (`menus.c`, new), the Format code and the MEGA+cursor jumps moved into a new menu overlay (`.ovm`); the menu tables stay resident. The file-selector overlay now holds only the file selector. Because the hi region was padded to `$B800` in the PRG, the compressed store now starts right after the resident hi code (`__hi_end`, `TRIM(hi)` in `ld/link.ld`; `store_unpack` and `main()` find the magic there), so free hi space is no longer wasted. The font is first in the store image (its address must stay 16-bit) and the overlays are found by offset (`__ov?_off`), because the store image now runs past `$FFFF`. The store copy in bank 1 grew to `$12000-$172CD`, so the file-browser list moved from `$17000` to **`$18000`**.
+- **Help** has 3 pages (`HELP 1/3`); page 3 lists the selection keys and the Format shortcuts. **Help is a floating window** (Tier 1 pass below), like Preferences and the file selector: a 23-row frame on rows 1-23, 44 wide and centred in 80 columns (the editor text stays visible on both sides), the full 40 in 40 columns. Each page's first line is the frame title (page 2 got a `HELP 2/3` title), 21 text rows sit inside; any key turns the page and the editor is redrawn when Help closes. About uses the same window over the loading screen.
+- **Tier 1 optimization pass** (from the v1.03 optimization review; every number measured on the build):
+  - **Row-offset table** `row_off[25]` (`video.c`, filled by `set_mode()`): `row_off[y] = y * cols` replaces 35 `y * cols` row-address multiplies (16- and 32-bit) in the editor, menus, windows, preview and status bar. `__mulsi3` (109 bytes) is gone and no row address needs a software multiply. Cost: 50 bytes of variables.
+  - **No modulo:** the three `%` operations (menu item / menu wrap, autosave minute wrap) are compares, so `__umodhi3` (157 bytes) is gone.
+  - **`redraw()` reads `rowbuf`:** `next_row()` already DMA-reads each screen row, so the redraw loop takes the characters from that buffer instead of about 1,840 `char_at()` calls (32-bit compares each) per full 80-column screen.
+  - **Shared resident window helpers** (`menu.c`, hi code): `win_open()` (frame + title in the accent colour), `win_row()` (one padded row) and `win_inv()` (highlight bar), used by Preferences, the file selector and Help; `ui.c` `put_c` / `pw_text` now use the resident `cell()` / `draw_text_at()`.
+  - Result (v1.03 before the pass -> final): low code 475 -> **868 bytes free**; `.ovu` 93 -> **489 bytes free** with Help windowed; `.ovx` 3,201 -> 3,594 free; hi code 1,467 -> 1,018 free (the shared helpers); PRG 53,927 -> 53,956 bytes.
+- **Memory: a fourth overlay and a tighter PRG.** The drop-down menus (`menus.c`, new), the Format code and the MEGA+cursor jumps moved into a new menu overlay (`.ovm`); the menu tables stay resident. The file-selector overlay now holds only the file selector. Because the hi region was padded to `$B800` in the PRG, the compressed store now starts right after the resident hi code (`__hi_end`, `TRIM(hi)` in `ld/link.ld`; `store_unpack` and `main()` find the magic there), so free hi space is no longer wasted. The font is first in the store image (its address must stay 16-bit) and the overlays are found by offset (`__ov?_off`), because the store image now runs past `$FFFF`. The store copy in bank 1 grew to `$12000-$172CD` (`$16FBE` after the Tier 1 pass), so the file-browser list moved from `$17000` to **`$18000`**.
 
 ### v1.03 tests
 
-Xemu `20260129235930-master`, Steven's ROM `V999422` (ROM kept outside the repo), against the final 53,927-byte PRG:
+Xemu `20260129235930-master`, Steven's ROM `V999422` (ROM kept outside the repo), against the final 53,956-byte PRG (after the Tier 1 pass and the Help window):
 
 | Suite | Result |
 |---|---|
-| `tests/xemu/v103_test.py` (v1.03: raw key registers, SHIFT selection, Format shortcuts, menu display, version, overlays) | 128 passed, 0 failed |
+| `tests/xemu/v103_test.py` (v1.03: raw key registers, SHIFT selection, Format shortcuts, menu display, version, overlays, Help window) | 163 passed, 0 failed |
 | `tests/xemu/v101_test.py` (v1.01 + v1.02) | 100 passed, 0 failed |
 | `tests/xemu/v1_full_test.py` (v1.0 features) | 78 passed, 0 failed |
 | `tests/xemu/stage1_test.py` (Stage 1 regression) | 59 passed, 0 failed |
 | `tests/xemu/stage2_test.py` (Stage 2 regression) | 90 passed, 0 failed |
-| **Total** | **455 passed, 0 failed** |
+| **Total** | **490 passed, 0 failed** |
 
-Logs and screenshots: `/workspace/mega-markdown-v1-20261126/v1.03/`. Test changes for v1.03: help now has 3 pages (stage 1/2 and v1.0 suites page through 3), the version strings are `1.03`, and `v1_full_test.py` finds the compressed store at `__hi_end`.
+Logs and screenshots: `/workspace/mega-markdown-v1-20261126/v1.03/`. Test changes for v1.03: help now has 3 pages (stage 1/2 and v1.0 suites page through 3), the version strings are `1.03`, and `v1_full_test.py` finds the compressed store at `__hi_end`. The Tier 1 pass added 35 Help-window checks to `v103_test.py` (frame corners / sides / colours and title on all 3 pages in 80 and 40 columns, text placement, editor text visible around the window, clean redraw and status bar after closing); the first v1.03 build passed 455 / 455 before the pass.
 
 ## v1.02: MEGA+cursor keys, file selector window, line numbers
 
@@ -113,25 +119,25 @@ Xemu `20260129235930-master`, Steven's ROM `V999422`: `v101_test.py` 57 passed, 
 
 | Region | Range | Used | Free |
 |---|---|---|---|
-| BASIC header + low code + rodata + `.data` image | `$2001-$9C24` | 31.5 KB | 475 bytes before `$9E00` |
+| BASIC header + low code + rodata + `.data` image | `$2001-$9A9B` | 31,387 bytes (`.text` 29,838, `.rodata` 1,464, `.data` 51, header 22) | 868 bytes before `$9E00` |
 | Soft stack | `$9E00-$9FFF` | 512 bytes | - |
-| Resident high code (`HI_CODE`: menu bar, frame and mouse, menu tables, find/replace, status bar, line-number gutter, SHIFT selection and Format key checks, Stage 3 helpers) | `$A000-$B244` | 4,677 bytes | 1,467 bytes before `$B800` |
-| **Compressed store in the PRG** (`MMZ` + LZ stream, right after the hi code) | `$B245-$F2A5` | 16,481 bytes | **1,114 bytes before `$F6FF`** |
-| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 6,051 bytes (UI) | 93 bytes |
-| **Store image** (unpacked; offsets from `$B800`) | `$B800-$10ACD` | 21,198 bytes | 3,378 bytes before bank 1 `$18000` |
+| Resident high code (`HI_CODE`: menu bar, frame, window helpers and mouse, menu tables, find/replace, status bar, line-number gutter, SHIFT selection and Format key checks, Stage 3 helpers) | `$A000-$B405` | 5,126 bytes | 1,018 bytes before `$B800` |
+| **Compressed store in the PRG** (`MMZ` + LZ stream, right after the hi code) | `$B406-$F2C2` | 16,061 bytes | **1,085 bytes before `$F6FF`** |
+| **Overlay window** (code runs here, RAM while we run) | `$B800-$CFFF` | max 5,826 bytes (Preview) | 318 bytes |
+| **Store image** (unpacked; offsets from `$B800`) | `$B800-$107BE` | 20,415 bytes | 4,161 bytes before bank 1 `$18000` |
 | - font (copied to `$5F000`) | image `$B800` | 1,024 bytes | |
 | - `.ovp` Preview overlay | image `$BC00` | 5,826 bytes | 318 bytes |
-| - `.ovu` UI overlay (help, About, loading screen, Prefs window, prompts) | image `$D2C2` | 6,051 bytes | 93 bytes |
-| - `.ovx` file selector window | image `$EA65` | 2,943 bytes | 3,201 bytes |
-| - `.ovm` menus + Format + MEGA+cursor jumps (v1.03) | image `$F5E4` | 5,354 bytes | 790 bytes |
-| Variables (`.data/.bss/.noinit`) | `$1600-$1C75` | 1,654 bytes | reserved region ends `$1DFF` |
+| - `.ovu` UI overlay (Help window, About, loading screen, Prefs window, prompts) | image `$D2C2` | 5,655 bytes | 489 bytes |
+| - `.ovx` file selector window | image `$E8D9` | 2,550 bytes | 3,594 bytes |
+| - `.ovm` menus + Format + MEGA+cursor jumps (v1.03) | image `$F2CF` | 5,360 bytes | 784 bytes |
+| Variables (`.data/.bss/.noinit`) | `$1600-$1C9F` | 1,696 bytes | 352 bytes before `$1E00` (region ends `$1DFF`) |
 | Hyppo transfer page (file name, dirent) | `$1E00-$1EFF` | - | - |
-| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$172CD` | | |
+| Store copy (overlays are DMA-copied from here) | bank 1 `$12000-$16FBE` | | |
 | File browser list (128 x 32 bytes) | bank 1 `$18000-$18FFF` (v1.02: `$17000`) | | |
 | Text buffer, undo, clipboard, font, outline, sprites | banks 4-5 (as Stage 2) | | |
 | Autosave recovery copy | Attic RAM `$8000000+` | | |
 
-**PRG:** 53,927 bytes, `$2001-$F2A5` (v1.02: 53,261 bytes, `$2001-$F00B`; v1.01: 52,745 bytes, `$2001-$EE07`). BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL; the tests compare `$D000-$F00B` after a real `DLOAD` and the unpacked bank-1 store byte for byte. `main()` first copies `.data` to `$1600` and unpacks the store. (v1.0 for comparison: 54,086 bytes, `$2001-$F344`, store copied uncompressed.)
+**PRG:** 53,956 bytes, `$2001-$F2C2` (first v1.03 build before the Tier 1 pass: 53,927 bytes, `$2001-$F2A5`; v1.02: 53,261 bytes, `$2001-$F00B`; v1.01: 52,745 bytes, `$2001-$EE07`). BASIC 65 `DLOAD` loads a PRG anywhere in BASIC program text (`$2001-$F6FF`, User's Guide memory map) into bank-0 RAM, including the RAM under I/O (`$D000-$DFFF`) and under the KERNAL; the tests compare `$D000-$F00B` after a real `DLOAD` and the unpacked bank-1 store byte for byte. `main()` first copies `.data` to `$1600` and unpacks the store. (v1.0 for comparison: 54,086 bytes, `$2001-$F344`, store copied uncompressed.)
 
 ## Bugs found and fixed in Stage 3
 
