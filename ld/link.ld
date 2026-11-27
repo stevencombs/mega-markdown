@@ -21,14 +21,16 @@ MEMORY {
     hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x1800
     /* Overlay window $B800-$CFFF (6 KB): overlays run here (ovl.c). */
     ovw (rx) : ORIGIN = 0xb800, LENGTH = 0x1800
-    /* Store image $B800-$FFFF: overlay images and the font, as main()
-     * needs them in bank 1. tools/packstore.py writes it compressed into
-     * the PRG at $B800 (must end by $F6FF, see below). BASIC 65
+    /* Store image from $B800 (v1.03: may run past $FFFF; 24 KB max, bank 1
+     * $12000-$17FFF below the file list at $18000): the font and the
+     * overlay images, as main() needs them in bank 1. tools/packstore.py
+     * writes it compressed into the PRG right after the hi code (__hi_end;
+     * must end by $F6FF, see below). BASIC 65
      * DLOAD puts a PRG anywhere in BASIC program text ($2001-$F6FF, User's
      * Guide memory map) into bank-0 RAM, also under I/O and the KERNAL.
      * main() copies the store to bank 1 ($12000+, BASIC arrays/strings,
      * unused while we run) before anything runs in the window. */
-    store (r) : ORIGIN = 0xb800, LENGTH = 0x4800
+    store (r) : ORIGIN = 0xb800, LENGTH = 0x6000
     /* Variables: $1600-$1FFF, which the MEGA65 User's Guide (memory
      * chapter) lists as free for programs ($1600-$1EFF always; $1F00-$1FFF
      * when the BASIC bitmap graphics system is not used). */
@@ -50,10 +52,14 @@ SECTIONS {
     .basic_header : { *(.basic_header) }
     /* Overlays: preview.o and ui.o are built without LTO so all of their
      * code and constants (string literals too) land in their overlay. */
-    .ovp 0xb800 : AT(0xb800) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    /* v1.03: the font first (its address must stay 16-bit), then the four
+     * overlays; the store image may run past $FFFF (offsets: __ov?_off). */
+    .fontd 0xb800 : AT(0xb800) { *(.store.font) } >store
+    .ovp 0xb800 : AT(LOADADDR(.fontd) + SIZEOF(.fontd)) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     .ovu 0xb800 : AT(LOADADDR(.ovp) + SIZEOF(.ovp)) { *ui.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
-    .ovx 0xb800 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
-    .fontd (LOADADDR(.ovx) + SIZEOF(.ovx)) : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *(.store.font) } >store
+    .ovx 0xb800 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    /* v1.03: drop-down menus + Format + MEGA+cursor jumps (menus.o, format.o) */
+    .ovm 0xb800 : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *menus.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     INCLUDE c.ld
     .hitext : { *(.hitext .hitext.*) *(.hirodata .hirodata.*) } >hi
 }
@@ -63,12 +69,20 @@ __ovu_lma = LOADADDR(.ovu);
 __ovu_size = SIZEOF(.ovu);
 __ovx_lma = LOADADDR(.ovx);
 __ovx_size = SIZEOF(.ovx);
-__store_end = LOADADDR(.fontd) + SIZEOF(.fontd);
+__ovm_lma = LOADADDR(.ovm);
+__ovm_size = SIZEOF(.ovm);
+__ovp_off = __ovp_lma - 0xb800;
+__ovu_off = __ovu_lma - 0xb800;
+__ovx_off = __ovx_lma - 0xb800;
+__ovm_off = __ovm_lma - 0xb800;
+__store_end = LOADADDR(.ovm) + SIZEOF(.ovm);
+__store_len = __store_end - 0xb800;
 ASSERT(SIZEOF(.ovp) <= 0x1800, "preview overlay larger than the window")
 ASSERT(SIZEOF(.ovu) <= 0x1800, "ui overlay larger than the window")
 ASSERT(SIZEOF(.ovx) <= 0x1800, "ovx overlay larger than the window")
 ASSERT(SIZEOF(.hitext) <= 0x1800, "hi code past $B7FF")
-ASSERT(__store_end <= 0x10000, "store image past $FFFF (bank 1 $12000-$167FF)")
+ASSERT(SIZEOF(.ovm) <= 0x1800, "menu overlay larger than the window")
+ASSERT(__store_len <= 0x6000, "store image past bank 1 $17FFF (FLIST is at $18000)")
 
 INPUT(unmap-basic.o)
 
@@ -79,5 +93,5 @@ OUTPUT_FORMAT {
     SHORT(0x2001)
     FULL(ram)
     FULL(stk)
-    FULL(hi)
+    TRIM(hi)   /* v1.03: the compressed store follows the hi code (packstore.py) */
 }
