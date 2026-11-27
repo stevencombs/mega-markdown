@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - the UI overlay (runs in the $BC00 window, see
+ * MEGA#Markdown v1.03 - the UI overlay (runs in the $BC00 window, see
  * ld/link.ld): help and about pages, the loading screen, Preferences, the
  * file browser and the unsaved-changes / recovery prompts.
  * Built without LTO so every string here lives in the overlay.
@@ -11,7 +11,7 @@
 /* Help pages: one string, lines end in \n, pages end in \f. Kept in the
  * $A000+ region with the code that shows it. */
 static const char help_text[] =
-    "MEGA#Markdown " MM_VERSION "   HELP 1/2" "\n"
+    "MEGA#Markdown " MM_VERSION "   HELP 1/3" "\n"
     "(c) 2027 retroCombs Media, LLC  MIT" "\n"
     "" "\n"
     "CTRL+P / MEGA+P  menus (or click bar)" "\n"
@@ -28,7 +28,7 @@ static const char help_text[] =
     "CTRL+R / MEGA+R / F6  load SD" "\n"
     "ESC / CTRL+Q / MEGA+Q  quit" "\n"
     "  (unsaved: Save / Discard / Cancel)" "\n"
-    "MEGA+B bold    MEGA+I italic" "\n"
+    "Format: MEGA+key shortcuts (page 3)" "\n"
     "File menu: New, Open, Save, Save as" "\n"
     "Prefs menu: themes, autosave, sounds" "\n"
     "" "\n"
@@ -54,6 +54,26 @@ static const char help_text[] =
     "  RETURN on an empty marker ends it" "\n"
     "1351 mouse: click the menus, items," "\n"
     "  or text to move the cursor" "\n"
+    "Any key: next page" "\n"
+    "\f"
+    "SELECTING TEXT (v1.03)   HELP 3/3" "\n"
+    "SHIFT+cursor keys  select text" "\n"
+    "  (use left SHIFT with LEFT / UP)" "\n"
+    "Cursor keys alone clear the selection" "\n"
+    "Then CTRL+C copy, CTRL+X cut, DEL," "\n"
+    "  type over it, or format it" "\n"
+    "" "\n"
+    "FORMAT SHORTCUTS (MEGA+key)" "\n"
+    "MEGA+1/2/3  heading 1, 2, 3" "\n"
+    "MEGA+B bold       MEGA+I italic" "\n"
+    "MEGA+T inline code" "\n"
+    "MEGA+M code block" "\n"
+    "MEGA+* bullet     MEGA++ numbered" "\n"
+    "MEGA+@ blockquote MEGA+J link" "\n"
+    "MEGA+S image" "\n"
+    "MEGA+- horizontal rule" "\n"
+    "A selection is wrapped or prefixed" "\n"
+    "" "\n"
     "Any key: back to the text" "\n"
     "\f";
 static const char about_text[] =
@@ -93,7 +113,7 @@ void help_ov(uint8_t about)
         splash_ov(1);
         show_page(about_text);
     } else {
-        show_page(show_page(help_text));
+        show_page(show_page(show_page(help_text)));
     }
 }
 

@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - Format menu: wrap the selection in Markdown, prefix
+ * MEGA#Markdown v1.03 - Format menu: wrap the selection in Markdown, prefix
  * the selected lines, or insert a template at the cursor. Each command is
  * one undo step.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -35,6 +35,15 @@ __attribute__((noinline)) void format_ov(uint8_t c)
     case CMD_CODE: open = "`"; close = "`"; ph = "code"; break;
     case CMD_LINK: open = "["; close = "](url)"; ph = "text"; break;
     case CMD_IMAGE: open = "!["; close = "](image)"; ph = "alt"; break;
+    case CMD_HR:
+        /* v1.03: "---" on a line of its own, after a blank line so it is
+         * not read as a heading underline; the cursor goes below it. */
+        ph = (cur != line_start(cur)) ? "\n\n---\n" : (cur > 1 && char_at(cur - 2) != '\n') ? "\n---\n" : "---\n";
+        undo_group();
+        mark = NO_MARK;
+        ins(cur, ph);
+        gap_to(cur + strlen(ph));
+        return;
     case CMD_BLOCK:
         open = (a == line_start(a)) ? "```\n" : "\n```\n";
         close = "\n```";
@@ -77,6 +86,7 @@ __attribute__((noinline)) void format_ov(uint8_t c)
     /* select the placeholder: typing replaces it */
     gap_to(p + strlen(ph));
     mark = p;
+    mark_mode = 0;
     set_msg("TYPE TO REPLACE THE SELECTION");
 }
 
