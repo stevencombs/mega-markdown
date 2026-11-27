@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.02 - shared declarations.
+ * MEGA#Markdown v1.03 - shared declarations.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #ifndef MM_H
@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.02"
+#define MM_VERSION "1.03"
 
 /* ---- Memory layout (chip RAM banks 4-5; the User's Guide memory chapter
  * says a program that does not use the BASIC bitmap graphics system may use
@@ -75,6 +75,7 @@
 #define CMD_SAVE   0xDC
 #define CMD_SAVEAS 0xDD
 #define CMD_THEME  0xDE
+#define CMD_HR     0xDF   /* v1.03: Format > Horizontal rule */
 
 /* Custom glyphs in the font's control-code slots (tools/mkfont.py). */
 #define G_MEGA   0x01
@@ -110,16 +111,22 @@ void store_unpack(uint16_t len); /* sys.s: unpack the store into bank 1 */
 
 /* ---- Overlays (ld/link.ld, editor.c ovl_load) --------------------------
  * The PRG carries a store at $B800-$F6FF; main() copies it to bank 1
- * $12000+ and overlays are DMA-copied into the window $B800-$CFFF. */
+ * $12000+ and overlays are DMA-copied into the window $B800-$CFFF. The
+ * store image may run past $FFFF (v1.03: four overlays), so the overlays
+ * are found by their offset in it (__ov?_off, ld/link.ld). */
 #define STORE_VMA  0xB800U
 #define STORE_BANK 0x12000UL
 #define STORE_PHYS(sym) (STORE_BANK + ((uint16_t)(sym) - STORE_VMA))
+#define STORE_OFF(off) (STORE_BANK + (uint16_t)(off))
 #define OV_PREVIEW 0
 #define OV_UI      1
-#define OV_X       2   /* file browser + Format */
+#define OV_X       2   /* file browser */
+#define OV_M       3   /* v1.03: drop-down menus, Format, MEGA+cursor jumps */
+uint8_t menu_ov(uint8_t m, uint8_t by_mouse);
+extern uint8_t mark_mode;   /* v1.03: 1 = selection from Mark (MEGA+K): cursor keys extend it */
 void ovl_load(uint8_t id);
 #define HYPPO_PAGE 0x1E00U    /* page for Hyppo setname / readdir (bottom 32 KB) */
-#define FLIST      0x17000UL   /* file browser list: 128 x 32 bytes, bank 1 */
+#define FLIST      0x18000UL   /* file browser list: 128 x 32 bytes, bank 1 (v1.03: was $17000) */
 #define RECOVER_HDR 0x8000000UL /* Attic RAM: crash-recovery header */
 #define RECOVER_TXT 0x8000100UL /* Attic RAM: crash-recovery text copy */
 
