@@ -34,7 +34,9 @@ the cursor row (a marker poked into another row must survive) and the whole
 screen (characters, colours, gutter) matches a Python model of the word wrap;
 edits that reflow the text and RETURN fall back to a full redraw with no
 leftovers; SHIFT selection, Preview, Preferences, the file selector and Help
-leave a clean screen; and long paragraphs (4,000+ characters, HOME) work.
+leave a clean screen; long paragraphs (4,000+ characters, HOME) work; and
+task lists: Preview boxes in 80 and 40 columns, MEGA+5 add / tick / untick,
+undo / redo, Format > Task item, Help page 3 and a floppy save / load.
 Run all six suites for a release (v104, v103, v101, v1_full, stage1, stage2).
 
 ### Typing benchmark
