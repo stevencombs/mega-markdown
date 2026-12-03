@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - the drop-down menus with the sprite highlight bar.
+ * MEGA#Markdown v1.04 - the drop-down menus with the sprite highlight bar.
  * This is the menu overlay (v1.03): menu_ov runs in the $B800 window, called
  * through menu_run (stage3.c); the menu bar, boxes and mouse stay resident
  * (menu.c).

@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - Format menu: wrap the selection in Markdown, prefix
+ * MEGA#Markdown v1.04 - Format menu: wrap the selection in Markdown, prefix
  * the selected lines, or insert a template at the cursor. Each command is
  * one undo step.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
