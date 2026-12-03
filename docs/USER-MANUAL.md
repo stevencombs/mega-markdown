@@ -1,7 +1,7 @@
-# MEGA#Markdown v1.03: User's Manual
+# MEGA#Markdown v1.04: User's Manual
 
 ```
-    **** MEGA#MARKDOWN V1.03 ****
+    **** MEGA#MARKDOWN V1.04 ****
  PUBLISHED BY RETROCOMBS MEDIA, LLC
   64K WORDS OF IDEAS FREE. READY.
 ```
@@ -36,7 +36,7 @@ The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yello
  # My first note                                                <- your text
  * shopping                                                       (rows 1-23)
  * more shopping_
- MEGA#Markdown 1.03 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+ MEGA#Markdown 1.04 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
 ```
 
 The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
@@ -93,7 +93,7 @@ Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGH
 |---|---|
 | **File** | New, Open..., Save, Save as..., Save to floppy, Load from floppy, Save to SD card, Load from SD card, Quit |
 | **Edit** | Undo, Redo, Mark selection, Cut, Copy, Paste, Find, Find next, Replace, Go to line |
-| **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule |
+| **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule, Task item (v1.04) |
 | **View** | Preview, 80/40 columns, Heading outline |
 | **Prefs** | Preferences..., Next theme |
 | **Help** | Keys (a window with 3 pages; page 3 lists SHIFT selection and the Format shortcuts), About |
@@ -119,8 +119,19 @@ Every Format item has a MEGA shortcut, shown on the right of the Format menu. Ho
 | Link | MEGA+J | `[text](url)` |
 | Image | MEGA+S | `![alt](image)` (S for snapshot) |
 | Horizontal rule | MEGA+- | `---` on a line of its own, after a blank line |
+| Task item (v1.04) | MEGA+5 | `- [ ] ` at the start of the line; on a task line it ticks `[x]` or unticks `[ ]` the box |
 
 They do exactly what the menu item does, as one undo step, and wrap or prefix the selection if you have one. The other MEGA keys keep their jobs: MEGA+. still types `|` for tables, and the plain `*`, `+`, `@` and `-` keys still type those characters. (MEGA+0 gives the same key code as MEGA+1 on the MEGA65, so it also makes a Heading 1.)
+
+### 3.2 Task lists (v1.04)
+
+GitHub-style task lists are bullet lines with a box: `- [ ] to do` and `- [x] done` (`[X]` and the `*` and `+` bullets work too, and you can indent them under other list items). Press **MEGA+5** (or Format > Task item) on a line:
+
+- a plain line gets `- [ ] ` in front of it;
+- a bullet line (`- `, `* `, `+ `) gets `[ ] ` after its bullet;
+- a task line ticks (`[ ]` becomes `[x]`) or unticks (`[x]` or `[X]` becomes `[ ]`).
+
+With a selection, every selected line gets the same treatment. Each press is one undo step (CTRL+Z). In the editor a task is plain text, like every other Markdown mark; the Preview shows the boxes (Chapter 4).
 
 With the mouse, click a menu title, then an item. Click in the text to move the cursor there.
 
@@ -128,7 +139,7 @@ With the mouse, click a menu title, then an item. Click in the text to move the 
 
 ## Chapter 4: Preview
 
-**CTRL+U** shows your document the way it will look: headings in rainbow colours (no `#`) with rules under them, **bold**, *italic*, `code`, links (underlined, with the URL hidden), bullets and nested lists, quotes with purple bars, fenced code blocks, `[IMG: ...]` placeholders and horizontal rules.
+**CTRL+U** shows your document the way it will look: headings in rainbow colours (no `#`) with rules under them, **bold**, *italic*, `code`, links (underlined, with the URL hidden), bullets and nested lists, quotes with purple bars, fenced code blocks, `[IMG: ...]` placeholders, horizontal rules and task lists (v1.04): an open task shows a yellow box with a hole in place of `- [ ]`, a done task a green box with an x in place of `- [x]`.
 
 UP/DOWN scroll a row, LEFT/RIGHT scroll a page, HOME (or MEGA+UP) goes to the top, CLR (or MEGA+DOWN) goes to the end, MEGA+LEFT/RIGHT page up / down, CTRL+W switches 40/80, **P** (or CTRL+P) opens the Preferences window over the preview, and ESC goes back to editing. Preview has its own theme (see Chapter 5).
 

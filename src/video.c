@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - VIC-IV text screen, keyboard queue, small helpers.
+ * MEGA#Markdown v1.04 - VIC-IV text screen, keyboard queue, small helpers.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"

@@ -183,5 +183,8 @@ class Xemu:
             self.proc.wait(5)
         except Exception:
             pass
+        # the timeout wrapper does not pass a SIGKILL on: stop this run's
+        # Xemu by its uartmon port (other runs keep going, v1.04)
+        sh("pkill -f 'uartmon :%d'" % self.port)
         if not os.environ.get("MM_NOKILL"):
             sh("pkill -f xemu-xmega65")

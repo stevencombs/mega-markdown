@@ -1,6 +1,13 @@
-# MEGA#Markdown v1.03
+# MEGA#Markdown v1.04
 
 **MEGA#Markdown** is a native long-form Markdown editor for the MEGA65, published by retroCombs Media, LLC. Write in 40 or 80 columns with soft word wrap, drop-down menus, a 1351 mouse, live counts, a styled Preview, four themes, autosave with crash recovery, and a file browser for both the floppy (D81) and the SD card. It all comes in **one single `.prg`**, so it fits in a MEGA65 Freezer slot.
+
+## New in v1.04
+
+- **Task lists:** GitHub-style `- [ ]` / `- [x]` items (also `[X]`, `*` and `+` bullets, nested). **MEGA+5** or Format > Task item adds `- [ ] ` to the line, and on a task line ticks or unticks the box (one undo step each). Preview shows an open box or a ticked box in place of the brackets.
+- **Faster typing:** when a keystroke only changes the row the cursor is on (typing, DEL or INST/DEL inside a line, with no selection), the editor redraws just that row and the status bar instead of the whole screen. In Xemu, typing in a long paragraph is about 4-6 times faster, and a key in a short line takes about 1 ms (see `docs/V1-RELEASE-NOTES.md`).
+- **Faster HOME and line jumps in long lines:** finding the start of a line now reads the text 256 bytes at a time by DMA instead of one byte at a time.
+- **Smaller program:** the overlay store is now packed with ZX0 (Einar Saukas, BSD-3) and unpacked to the same place in bank 1 at start-up, and three overlays use `-fnonreentrant` (their local variables live in a small frame at `$1F00`). The `.prg` is 50,658 bytes (53,956 in v1.03), leaving 4,383 bytes of room for new features (1,085 before). It is still one single `.prg`.
 
 ## New in v1.03
 

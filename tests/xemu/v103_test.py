@@ -39,7 +39,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
 NO_MARK = 0xFFFFFFFF
-VER = "1.03"
+VER = "1.04"  # v1.04 build (the v1.03 checks still apply)
 results = []
 
 
@@ -169,7 +169,7 @@ check("80 columns", x.cols() == 80)
 
 # ------------------------------------------------------------------ 4. version
 st = x.status()
-check("4. status bar shows MEGA#Markdown 1.03", "MEGA#Markdown 1.03" in st, st.strip())
+check("4. status bar shows MEGA#Markdown %s" % VER, ("MEGA#Markdown " + VER) in st, st.strip())
 
 # FLIST moved to bank 1 $18000 (v1.03): the file window still lists the floppy
 menu(0, 1)
@@ -369,8 +369,8 @@ check("2. MEGA+1 on a line: heading, cursor kept after the text", doc() == "# x"
 
 # ------------------------------------------------------------------ 3. Format menu display
 LABELS = ["Heading 1", "Heading 2", "Heading 3", "Bold", "Italic", "Inline code", "Code block",
-          "Bullet list", "Numbered list", "Blockquote", "Link", "Image", "Horizontal rule"]
-KEYS = ["1", "2", "3", "B", "I", "T", "M", "*", "+", "@", "J", "S", "-"]
+          "Bullet list", "Numbered list", "Blockquote", "Link", "Image", "Horizontal rule", "Task item"]  # v1.04: + Task item
+KEYS = ["1", "2", "3", "B", "I", "T", "M", "*", "+", "@", "J", "S", "-", "5"]
 
 
 def check_menu(c):
@@ -396,13 +396,13 @@ def check_menu(c):
         cc = x.colours(y)
         if i != 0 and ((cc[g] & 15) != 14 or (cc[g + 1] & 15) != 14):  # row 0 has the highlight bar
             ok = False; info.append("row %d colour %d/%d" % (y, cc[g], cc[g + 1]))
-    check("3. %d col: Format menu shows all 13 shortcuts right-aligned (MEGA glyph + key), 2+ spaces after the labels" % c, ok, info or gx)
+    check("3. %d col: Format menu shows all %d shortcuts right-aligned (MEGA glyph + key), 2+ spaces after the labels" % (c, len(LABELS)), ok, info or gx)
     fr = raw(1)
     left = list(fr).index(0x04) if 0x04 in fr else -1
     right = list(fr).index(0x05) if 0x05 in fr else -1
     check("3. %d col: Format box inside the screen, frame after the shortcuts" % c, 0 <= left < right < c and gx is not None and right == gx + 3, (left, right, gx))
     bot = raw(2 + len(LABELS))
-    check("3. %d col: box bottom row under the 13th item" % c, 0x06 in bot and 0x07 in bot)
+    check("3. %d col: box bottom row under the last item" % c, 0x06 in bot and 0x07 in bot)
 
 
 new_doc("")
@@ -455,7 +455,7 @@ def help_frame(c, page):
     check("H. %d col page %d: frame in the menu colour, title in the accent colour" % (c, page),
           colour(1, x0) == u8("th_menu") and colour(1, x0 + 3) == u8("th_head"),
           (colour(1, x0), colour(1, x0 + 3), u8("th_menu"), u8("th_head")))
-    title = {1: "MEGA#Markdown 1.03   HELP 1/3", 2: "HELP 2/3", 3: "SELECTING TEXT (v1.03)   HELP 3/3"}[page]
+    title = {1: "MEGA#Markdown " + VER + "   HELP 1/3", 2: "HELP 2/3", 3: "SELECTING TEXT (v1.03)   HELP 3/3"}[page]
     r1 = x.screen()[1]
     check("H. %d col page %d: title on the top frame row" % (c, page), r1.find(" " + title + " ") == x0 + 2, r1)
     return x0, x1
@@ -464,7 +464,7 @@ def help_frame(c, page):
 # 80 columns: the editor text stays visible left and right of the window
 x0, x1 = help_frame(80, 1)
 rows = x.screen()
-check("4. Help page 1/3 with the version", find_row("MEGA#Markdown 1.03   HELP 1/3") >= 1)
+check("4. Help page 1/3 with the version", find_row("MEGA#Markdown " + VER + "   HELP 1/3") >= 1)
 check("4. Help page 1 points to the Format shortcuts", find_row("Format: MEGA+key shortcuts (page 3)") > 0)
 check("H. 80 col: editor text visible left of the Help window", rows[1][:7] == "# Title" and rows[3][:12] == "Some *text*.", (rows[1][:18], rows[3][:18]))
 r = find_row("CTRL+P / MEGA+P  menus", rows)
@@ -515,11 +515,11 @@ check("H. 40 col: Help closes cleanly", clean and find_row("Some *text*.") > 0)
 to80()
 menu(5, 1); settle(1.5)
 rows = x.screen()
-check("4. About shows the v1.03 loading screen first", find_row("MEGA#Markdown v1.03", rows) > 0, [r.strip() for r in rows if r.strip()][:3])
+check("4. About shows the v%s loading screen first" % VER, find_row("MEGA#Markdown v" + VER, rows) > 0, [r.strip() for r in rows if r.strip()][:3])
 x.shot(os.path.join(OUT, "v103-07-loading-screen-80col.png"))
 x.key("space"); settle(1.0)
 rows = x.screen()
-check("4. About page: MEGA#Markdown 1.03 and retroCombs.com", find_row("MEGA#Markdown 1.03", rows) > 0 and find_row("retroCombs.com", rows) > 0)
+check("4. About page: MEGA#Markdown %s and retroCombs.com" % VER, find_row("MEGA#Markdown " + VER, rows) > 0 and find_row("retroCombs.com", rows) > 0)
 x.key("space"); settle(0.8)
 menu(4, 0); settle(1.0)
 check("4. Preferences window (UI overlay) after the menu overlay", find_row("PREFERENCES") > 0)

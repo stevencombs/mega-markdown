@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - gap buffer in chip RAM (banks 4-5).
+ * MEGA#Markdown v1.04 - gap buffer in chip RAM (banks 4-5).
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  *
  * The text lives in one gap buffer at BUF_BASE. Logical position p is the
@@ -177,10 +177,24 @@ void buf_reset(void)
     wc_invalidate();
 }
 
+/* v1.04 (M4): scan back in 256-byte blocks, each one DMA read (buf_read
+ * handles the gap) and an 8-bit loop, instead of one char_at() per byte. */
 uint32_t line_start(uint32_t p)
 {
-    while (p > 0 && char_at(p - 1) != '\n') p--;
-    return p;
+    uint16_t k;
+    uint8_t i;
+    while (p) {
+        k = p > 256 ? 256 : (uint16_t)p;
+        buf_read(p - k, cache, k);
+        cache_base = END_POS;
+        i = (uint8_t)k;          /* 256 wraps to 0: the loop starts at 255 */
+        do {
+            i--;
+            if (cache[i] == '\n') return p - k + i + 1;
+        } while (i);
+        p -= k;
+    }
+    return 0;
 }
 
 uint32_t line_end(uint32_t p)

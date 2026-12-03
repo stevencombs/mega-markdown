@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - floppy (KERNAL, unit 8) and SD card (Hyppo) I/O.
+ * MEGA#Markdown v1.04 - floppy (KERNAL, unit 8) and SD card (Hyppo) I/O.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include <cbm.h>

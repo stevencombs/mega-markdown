@@ -24,7 +24,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-TITLE = "MEGA#Markdown v1.03"
+TITLE = "MEGA#Markdown v1.04"
 results = []
 P_THEME, P_PTHEME, P_CRLF, P_AS, P_ASMIN, P_SOUND, P_SPLASH = 1, 2, 3, 4, 5, 6, 7
 P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI, P_LNUM = 8, 9, 10, 11, 12, 13, 14
@@ -416,17 +416,13 @@ mem = x.peek(0xD000, zend - 0xD000)
 check("compressed store $D000-$%04X loaded intact by DLOAD (under I/O and KERNAL)" % (zend - 1), mem == prg[2 + 0xD000 - 0x2001:])
 
 
-def unpack(z, size):  # tools/packstore.py stream format
-    o, s_ = bytearray(), 0
-    while len(o) < size:
-        c = z[s_]; s_ += 1
-        if c < 0x80:
-            o += z[s_:s_ + c + 1]; s_ += c + 1
-        else:
-            off = z[s_] | z[s_ + 1] << 8; s_ += 2
-            for _ in range((c & 0x7F) + 4):
-                o.append(o[-off])
-    return bytes(o)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+from packstore import decompress  # v1.04: ZX0, the same steps as sys.s store_unpack
+
+
+def unpack(z, size):  # the ZX0 stream runs to the end of the PRG
+    o = decompress(z)
+    return o if len(o) == size else b""
 
 
 img = unpack(prg[2 + sym["__hi_end"] - 0x2001 + 3:], end - 0xB800)  # v1.03: the store follows the hi code

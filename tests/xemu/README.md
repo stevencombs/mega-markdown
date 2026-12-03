@@ -19,6 +19,38 @@ python3 tests/xemu/stage1_test.py build/mega-markdown.prg build/mega-markdown.pr
 `poc_fix_test.py` covers the two PoC v0.1 fixes (40-column left edge and the
 line counter).
 
+## v1.04 suite
+
+```sh
+# sd.img = 64 KB NOTES.MD in root; data.d81 = a copy of build/mega-markdown.d81
+python3 tests/xemu/v104_test.py build/mega-markdown.prg build/mega-markdown.prg.elf \
+    out/ sd.img data.d81
+```
+
+`v104_test.py` checks the Tier 2 changes: the bank-1 store after start-up is
+byte-identical to `build/mega-markdown.prg.store.bin` (ZX0 unpack); typing,
+DEL and INST/DEL in 80 and 40 columns with line numbers off and on redraw only
+the cursor row (a marker poked into another row must survive) and the whole
+screen (characters, colours, gutter) matches a Python model of the word wrap;
+edits that reflow the text and RETURN fall back to a full redraw with no
+leftovers; SHIFT selection, Preview, Preferences, the file selector and Help
+leave a clean screen; long paragraphs (4,000+ characters, HOME) work; and
+task lists: Preview boxes in 80 and 40 columns, MEGA+5 add / tick / untick,
+undo / redo, Format > Task item, Help page 3 and a floppy save / load.
+Run all six suites for a release (v104, v103, v101, v1_full, stage1, stage2).
+
+### Typing benchmark
+
+```sh
+MM_CFLAGS=-DMM_BENCH bash build.sh   # test-only build with the bench hook
+python3 tests/xemu/bench_typing.py build/mega-markdown.prg build/mega-markdown.prg.elf \
+    sd.img data.d81 "label"
+```
+
+It prints video frames ($D7FA, PAL) and ms per key for typing and DEL in short
+lines and at the end of a 4,000-character paragraph, in 80 and 40 columns.
+Rebuild without `MM_CFLAGS` for a release.
+
 ## v1.03 suite
 
 ```sh
@@ -38,7 +70,7 @@ the Format menu showing all 13 shortcuts in 80 and 40 columns, version 1.03
 (status bar, loading screen, About, Help page 3), the floating Help window
 (frame, title, colours and text placement on all 3 pages in 80 and 40
 columns, editor text kept around it, clean redraw on close) and overlay
-swaps with the new menu overlay. Run all five suites for a release.
+swaps with the new menu overlay.
 
 ## v1.01 / v1.02 suite
 

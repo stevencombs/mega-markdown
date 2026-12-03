@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - the drop-down menus with the sprite highlight bar.
+ * MEGA#Markdown v1.04 - the drop-down menus with the sprite highlight bar.
  * This is the menu overlay (v1.03): menu_ov runs in the $B800 window, called
  * through menu_run (stage3.c); the menu bar, boxes and mouse stay resident
  * (menu.c).
@@ -40,7 +40,8 @@ static const item_t m_format[] = {
     {"Bold", CMD_BOLD, M('B')}, {"Italic", CMD_ITAL, M('I')}, {"Inline code", CMD_CODE, M('T')},
     {"Code block", CMD_BLOCK, M('M')}, {"Bullet list", CMD_BULLET, M('*')},
     {"Numbered list", CMD_NUM, M('+')}, {"Blockquote", CMD_QUOTE, M('@')}, {"Link", CMD_LINK, M('J')},
-    {"Image", CMD_IMAGE, M('S')}, {"Horizontal rule", CMD_HR, M('-')}};
+    {"Image", CMD_IMAGE, M('S')}, {"Horizontal rule", CMD_HR, M('-')},
+    {"Task item", CMD_TASK, M('5')}}; /* v1.04 */
 static const item_t m_view[] = {
     {"Preview", 0x15, M('U')}, {"80/40 columns", 0x17, M('W')},
     {"Heading outline", 0x0F, M('O')}};
@@ -49,7 +50,7 @@ static const item_t m_prefs[] = {
 static const item_t m_help[] = {{"Keys", 0x01, M('A')}, {"About", CMD_ABOUT, 0}};
 
 static const item_t *const menus[] = {m_file, m_edit, m_format, m_view, m_prefs, m_help};
-static const uint8_t menu_n[] = {9, 10, 13, 3, 2, 2};
+static const uint8_t menu_n[] = {9, 10, 14, 3, 2, 2};
 #pragma clang section rodata=""
 static uint8_t bx, bw; /* open box: left column and width (with the frame) */
 

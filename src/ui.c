@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - the UI overlay (runs in the $BC00 window, see
+ * MEGA#Markdown v1.04 - the UI overlay (runs in the $BC00 window, see
  * ld/link.ld): help and about pages, the loading screen, Preferences, the
  * file browser and the unsaved-changes / recovery prompts.
  * Built without LTO so every string here lives in the overlay.
@@ -71,8 +71,9 @@ static const char help_text[] =
     "MEGA+M code block" "\n"
     "MEGA+* bullet     MEGA++ numbered" "\n"
     "MEGA+@ blockquote MEGA+J link" "\n"
-    "MEGA+S image" "\n"
+    "MEGA+S image      MEGA+5 task item" "\n"
     "MEGA+- horizontal rule" "\n"
+    "MEGA+5 on a task ticks/unticks [x]" "\n"
     "A selection is wrapped or prefixed" "\n"
     "" "\n"
     "Any key: back to the text" "\n"
