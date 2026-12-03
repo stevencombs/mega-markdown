@@ -35,6 +35,11 @@ MEMORY {
      * chapter) lists as free for programs ($1600-$1EFF always; $1F00-$1FFF
      * when the BASIC bitmap graphics system is not used). */
     vars (rw) : ORIGIN = 0x1600, LENGTH = 0x0800
+    /* v1.04 (M2): overlay static frames, one window per overlay (they share
+     * $1F00-$1FFF; see SECTIONS) */
+    ovfp (rw) : ORIGIN = 0x1f00, LENGTH = 0x0100
+    ovfu (rw) : ORIGIN = 0x1f00, LENGTH = 0x0100
+    ovfm (rw) : ORIGIN = 0x1f00, LENGTH = 0x0100
     /* $1E00-$1EFF: Hyppo transfer page (file names, dirents; mm.h HYPPO_PAGE) */
 }
 
@@ -60,6 +65,14 @@ SECTIONS {
     .ovx 0xb800 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     /* v1.03: drop-down menus + Format + MEGA+cursor jumps (menus.o, format.o) */
     .ovm 0xb800 : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *menus.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    /* v1.04 (M2): static call frames of the -fnonreentrant overlay objects.
+     * Only one overlay runs at a time and none of them keeps anything in its
+     * frames between calls, so they share $1F00-$1FFF (free for programs
+     * that do not use the BASIC bitmap graphics system: MEGA65 User's Guide,
+     * memory chapter). The variables region below keeps its headroom. */
+    .ovpf (NOLOAD) : { *preview.o(.noinit .noinit.*) } >ovfp
+    .ovuf (NOLOAD) : { *ui.o(.noinit .noinit.*) } >ovfu
+    .ovmf (NOLOAD) : { *format.o(.noinit .noinit.*) *menus.o(.noinit .noinit.*) } >ovfm
     INCLUDE c.ld
     .hitext : { *(.hitext .hitext.*) *(.hirodata .hirodata.*) } >hi
 }
@@ -82,6 +95,8 @@ ASSERT(SIZEOF(.ovu) <= 0x1800, "ui overlay larger than the window")
 ASSERT(SIZEOF(.ovx) <= 0x1800, "ovx overlay larger than the window")
 ASSERT(SIZEOF(.hitext) <= 0x1800, "hi code past $B7FF")
 ASSERT(SIZEOF(.ovm) <= 0x1800, "menu overlay larger than the window")
+ASSERT(SIZEOF(.ovpf) <= 0x100 && SIZEOF(.ovuf) <= 0x100 && SIZEOF(.ovmf) <= 0x100, "overlay frames past $1FFF")
+ASSERT(ADDR(.noinit) + SIZEOF(.noinit) <= 0x1e00, "variables past $1DFF (Hyppo page at $1E00)")
 ASSERT(__store_len <= 0x6000, "store image past bank 1 $17FFF (FLIST is at $18000)")
 
 INPUT(unmap-basic.o)

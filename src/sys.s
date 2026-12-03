@@ -211,23 +211,24 @@ sd_closedir:
 	clv
 	rts
 
-; void store_unpack(uint16_t len)   (v1.01)
-; Unpack the compressed store (tools/packstore.py: "MMZ" at __hi_end (v1.03;
-; $B800 before), then the LZ stream) from bank-0 RAM at __hi_end + 3 into bank 1 at $12000 (STORE_BANK),
-; len bytes. 32-bit [zp],z pointers read the RAM under I/O and the KERNAL
-; as DLOAD filled it. Stream: c < $80: c+1 literal bytes; c >= $80: copy
-; (c & $7F) + 4 bytes from a 16-bit offset back in the output.
-; rc4-7 source, rc8-11 destination, rc12-15 back reference, rc16-17 end
-; (low 16 bits of the destination; the bank byte stays 1), rc18 count.
+; void store_unpack(void)   (v1.01; v1.04: ZX0)
+; Unpack the compressed store (tools/packstore.py: "MMZ" at __hi_end, then a
+; ZX0 v2 stream) from bank-0 RAM at __hi_end + 3 into bank 1 at $12000
+; (STORE_BANK). 32-bit [zp],z pointers read the RAM under I/O and the
+; KERNAL as DLOAD filled it; back references read the bank-1 output. The
+; stream ends with its own end marker (offset MSB 256).
+; ZX0 format by Einar Saukas (BSD-3-Clause, https://github.com/einar-saukas/ZX0);
+; this decoder is a new 45GS02 implementation of the format, written for
+; MEGA#Markdown.
+; rc2-3 last offset, rc4-7 source, rc8-11 destination, rc12-15 match
+; source, rc16-17 length / gamma value, rc18 bit buffer, rc19 1 = inverted
+; gamma data bits (the offset MSB).
 .global store_unpack
-.section .text.store_unpack,"ax",@progbits
+; v1.04: runs once at start-up with RAM at $A000 (never under the KERNAL), so it
+; lives in the hi region and leaves the low region for resident code.
+.section .hitext.store_unpack,"ax",@progbits
 store_unpack:
-	sta __rc16
-	txa
-	clc
-	adc #$20
-	sta __rc17
-	lda #mos16lo(__hi_end+3)   ; v1.03: the store follows the hi code
+	lda #mos16lo(__hi_end+3)   ; the store follows the hi code
 	sta __rc4
 	lda #mos16hi(__hi_end+3)
 	sta __rc5
@@ -236,64 +237,135 @@ store_unpack:
 	sta __rc7
 	sta __rc8
 	sta __rc11
-	sta __rc15
+	sta __rc3
 	lda #$20
 	sta __rc9
 	lda #$01
 	sta __rc10
+	sta __rc2                  ; last offset = 1
+	lda #$80                   ; empty bit buffer (sentinel only)
+	sta __rc18
 	ldz #0
-su_loop:
-	lda __rc9
-	cmp __rc17
-	bcc su_go
-	bne su_done
-	lda __rc8
-	cmp __rc16
-	bcs su_done
-su_go:
-	jsr su_get
-	tax
-	bmi su_match
-	inx
-	stx __rc18
-su_lit:
+zx_lit:
+	jsr zx_gamma
+zx_litl:
 	jsr su_get
 	jsr su_put
-	dec __rc18
-	bne su_lit
-	bra su_loop
-su_match:
-	and #$7F
-	clc
-	adc #4
-	sta __rc18
+	jsr zx_declen
+	bne zx_litl
+	jsr zx_bit
+	bcs zx_new
+	jsr zx_gamma               ; copy from the last offset
+	jsr zx_copy
+	jsr zx_bit
+	bcc zx_lit
+zx_new:
+	lda #1
+	jsr zx_gam_a               ; offset MSB, inverted data bits
+	lda __rc17
+	bne zx_done                ; 256 = end of stream
+	lda __rc16
+	lsr a
+	sta __rc3
+	lda #0
+	ror a
+	sta __rc2                  ; rc3:rc2 = MSB * 128
 	jsr su_get
+	lsr a                      ; C = first bit of the length gamma
+	php
 	sta __rc12
+	sec
+	lda __rc2
+	sbc __rc12
+	sta __rc2
+	lda __rc3
+	sbc #0
+	sta __rc3                  ; offset = MSB * 128 - (LSB >> 1)
+	plp
+	lda #0
+	sta __rc19
+	jsr zx_gam_c
+	inc __rc16                 ; length + 1
+	bne zx_n1
+	inc __rc17
+zx_n1:
+	jsr zx_copy
+	jsr zx_bit
+	bcs zx_new
+	bra zx_lit
+zx_done:
+	rts
+; Interlaced Elias gamma into rc16-17 (value 1 and up). zx_gamma: normal
+; bits; zx_gam_a: A = 1 inverts the data bits; zx_gam_c: the first control
+; bit is already in C (rc19 must be set).
+zx_gamma:
+	lda #0
+zx_gam_a:
+	sta __rc19
+	jsr zx_bit
+zx_gam_c:
+	lda #1
+	sta __rc16
+	lda #0
+	sta __rc17
+zx_gl:
+	bcs zx_gd
+	jsr zx_bit
+	lda #0
+	rol a
+	eor __rc19
+	lsr a
+	rol __rc16
+	rol __rc17
+	jsr zx_bit
+	bra zx_gl
+zx_gd:
+	rts
+; Next stream bit in C (most significant first).
+zx_bit:
+	asl __rc18
+	bne zx_b1
 	jsr su_get
-	sta __rc13
+	sec
+	rol a
+	sta __rc18
+zx_b1:
+	rts
+; rc16-17 -= 1; Z set when it reaches 0.
+zx_declen:
+	lda __rc16
+	bne zx_d1
+	dec __rc17
+zx_d1:
+	dec __rc16
+	lda __rc16
+	ora __rc17
+	rts
+; Copy rc16-17 bytes from offset rc2-3 back in the output.
+zx_copy:
 	sec
 	lda __rc8
-	sbc __rc12
+	sbc __rc2
 	sta __rc12
 	lda __rc9
-	sbc __rc13
+	sbc __rc3
 	sta __rc13
 	lda __rc10
 	sbc #0
 	sta __rc14
-su_copy:
+	lda #0
+	sta __rc15
+zx_cl:
 	lda [__rc12], z
 	jsr su_put
 	inc __rc12
-	bne su_c1
+	bne zx_c1
 	inc __rc13
-	bne su_c1
+	bne zx_c1
 	inc __rc14
-su_c1:
-	dec __rc18
-	bne su_copy
-	bra su_loop
-su_done:
+zx_c1:
+	jsr zx_declen
+	bne zx_cl
 	rts
 su_get:
 	lda [__rc4], z
