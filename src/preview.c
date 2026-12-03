@@ -25,6 +25,7 @@
 #define P_QUOTE 15
 #define P_QBAR C_PURPLE
 #define P_MARK C_YELLOW
+#define P_DONE C_GREEN   /* v1.04: ticked task box */
 #define P_RULE C_LBLUE
 #define UNDERLINE 0x80
 
@@ -252,7 +253,17 @@ static void render_line(uint32_t p)
         if (r > q) {
             for (; q <= r; q++) emit(lb[q], P_MARK);
         } else {
-            emit(G_BULLET, P_MARK);
+            /* v1.04: task items "- [ ] " / "- [x] " ("[X]", "*" / "+" too):
+             * a box glyph replaces the bullet and the brackets. Both glyphs
+             * are in the font already: $88 is the reversed bullet (a box
+             * with a round hole) and $F8 the reversed "x" (a box with an x
+             * cut out); the font's top 128 glyphs are the reversed copies
+             * video_init makes. */
+            k = (q + 4 < ln && lb[q + 2] == '[' && lb[q + 4] == ']' &&
+                 (q + 5 == ln || lb[q + 5] == ' ')) ? (uint8_t)(lb[q + 3] | 0x20) : 0;
+            if (k == ' ') { emit(G_BOX, P_MARK); q += 4; }
+            else if (k == 'x') { emit(G_BOXX, P_DONE); q += 4; }
+            else emit(G_BULLET, P_MARK);
             q++;
         }
         emit(' ', P_TEXT);

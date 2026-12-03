@@ -21,6 +21,10 @@
    end of the 4,000-character paragraph.
 4. M2: Preview, Prefs, Format (MEGA+B), menus and Help run with their
    static frames at $1F00 (overlay objects built with -fnonreentrant).
+5. Task lists: Preview boxes ($88 / $F8, yellow / green) at 80 and 40
+   columns incl. nested items and non-tasks, MEGA+5 add / tick / untick,
+   bullets * + and [X], a multi-line selection, undo / redo, Format >
+   Task item, the Format menu row, Help page 3, floppy save / load.
 
 usage: v104_test.py <prg> <elf> <outdir> <sd.img> <data.d81>
 Needs MM_ROM, an Xvfb display (see README) and NM pointing at llvm-nm.
@@ -501,6 +505,126 @@ check("4. Preferences overlay opens (frame + items)", find_row("Line numbers") >
 x.key("Escape"); settle(1.0)
 ok, bad = screen_vs_model()
 check("4. editor correct after Prefs", ok, bad)
+# ------------------------------------------------------------------ 5. task lists (v1.04)
+G_BOX, G_BOXX, G_BULLET = 0x88, 0xF8, 0x08   # reversed bullet / reversed "x"; plain bullet
+C_YELLOW, C_GREEN = 7, 5
+
+
+def raw(row):
+    c = x.cols()
+    return x.peek(0x800 + row * c, c)
+
+
+TASKS = ("Tasks\n- [ ] open item\n- [x] done item\n* [X] big done\n+ [ ] plus item\n"
+         "  - [ ] nested item\n    * [x] deeper item\n- plain item\n- [y] not a task\n-[ ] no space\n")
+
+
+def check_task_preview(c):
+    rows = x.screen()
+    exp = (("open item", G_BOX, C_YELLOW, 1), ("done item", G_BOXX, C_GREEN, 1), ("big done", G_BOXX, C_GREEN, 1),
+           ("plus item", G_BOX, C_YELLOW, 1), ("nested item", G_BOX, C_YELLOW, 3), ("deeper item", G_BOXX, C_GREEN, 5),
+           ("plain item", G_BULLET, C_YELLOW, 1), ("[y] not a task", G_BULLET, C_YELLOW, 1))
+    for txt, g, col, gx in exp:
+        y = find_row(txt, rows)
+        if y < 0:
+            check("5. %d col preview: %r shown" % (c, txt), False, rows[:12])
+            continue
+        r, cc = raw(y), x.colours(y)
+        tx = rows[y].index(txt)
+        check("5. %d col preview: %r gets glyph $%02X at column %d in colour %d, text 2 columns later" % (c, txt, g, gx, col),
+              r[gx] == g and (cc[gx] & 15) == col and tx == gx + 2 and "[" not in rows[y][:tx],
+              (hex(r[gx]), cc[gx] & 15, gx, tx, rows[y][:30]))
+    y = find_row("-[ ] no space", rows)
+    check("5. %d col preview: \"-[ ]\" without a space stays plain text" % c, y > 0, rows[:14])
+
+
+poke_doc(TASKS)
+x.key("ctrl+u"); settle(2.0)
+check_task_preview(80)
+x.shot(os.path.join(OUT, "v104-08-tasks-preview-80col.png"))
+x.key("Escape"); settle(1.2)
+to40()
+x.key("ctrl+u"); settle(2.0)
+check_task_preview(40)
+x.shot(os.path.join(OUT, "v104-09-tasks-preview-40col.png"))
+x.key("Escape"); settle(1.2)
+to80()
+
+# MEGA+5 ($98) adds the prefix, then ticks / unticks; each press is one undo step
+new_doc("buy milk")
+x.key("alt+5"); settle(0.8)
+check("5. MEGA+5 on a plain line adds \"- [ ] \", cursor stays after the text", doc() == "- [ ] buy milk" and u32("gs") == 14, (repr(doc()), u32("gs")))
+ok, bad = screen_vs_model()
+check("5. editor matches the model after MEGA+5", ok, bad)
+x.key("alt+5"); settle(0.8)
+check("5. MEGA+5 again ticks the box", doc() == "- [x] buy milk", repr(doc()))
+x.shot(os.path.join(OUT, "v104-10-tasks-editor-ticked.png"))
+x.key("alt+5"); settle(0.8)
+check("5. MEGA+5 again unticks it", doc() == "- [ ] buy milk", repr(doc()))
+x.key("ctrl+z"); settle(0.8)
+check("5. undo the untick: ticked again", doc() == "- [x] buy milk", repr(doc()))
+x.key("ctrl+z"); settle(0.8)
+check("5. undo the tick", doc() == "- [ ] buy milk", repr(doc()))
+x.key("ctrl+z"); settle(0.8)
+check("5. undo the prefix: original line", doc() == "buy milk", repr(doc()))
+x.key("ctrl+y"); settle(0.8)
+check("5. redo puts the prefix back", doc() == "- [ ] buy milk", repr(doc()))
+ok, bad = screen_vs_model()
+check("5. editor matches the model after undo / redo", ok, bad)
+
+for start, want, label in (("* eggs", "* [ ] eggs", "a * bullet gets [ ] after it"),
+                           ("+ [X] up", "+ [ ] up", "[X] unticks"),
+                           ("  - [ ] sub", "  - [x] sub", "an indented task ticks"),
+                           ("- [x]", "- [ ]", "a task with no text unticks")):
+    new_doc(start)
+    x.key("alt+5"); settle(0.8)
+    check("5. MEGA+5: %s" % label, doc() == want, repr(doc()))
+
+new_doc("one\ntwo\nthree")
+keys("shift+Up", "shift+Up", t=0.4)
+x.key("alt+5"); settle(1.0)
+check("5. MEGA+5 on a 3-line SHIFT selection prefixes every line", doc() == "- [ ] one\n- [ ] two\n- [ ] three", repr(doc()))
+x.key("ctrl+z"); settle(0.8)
+check("5. one undo step restores the 3 lines", doc() == "one\ntwo\nthree", repr(doc()))
+
+new_doc("pick me")
+menu(2, 13); settle(0.6)
+check("5. Format > Task item (menu) adds the prefix", doc() == "- [ ] pick me", repr(doc()))
+menu(2, 13); settle(0.6)
+check("5. Format > Task item again ticks the box", doc() == "- [x] pick me", repr(doc()))
+x.key("ctrl+p"); settle(0.7)
+x.key("Right"); settle(0.3); x.key("Right"); settle(0.9)
+rows = x.screen()
+y = find_row("Task item", rows)
+r = raw(y) if y > 0 else b""
+check("5. Format menu: Task item is the last item with MEGA+5 on the right", y == 15 and 0x01 in r and r[list(r).index(0x01) + 1] & 0x7F == ord("5"), (y, rows[y] if y > 0 else ""))
+x.shot(os.path.join(OUT, "v104-11-format-menu-task-item.png"))
+x.key("Escape"); settle(1.0)
+
+x.key("ctrl+a"); settle(1.2)
+keys("space", "space", t=0.6)
+check("5. Help page 3 lists MEGA+5 task item and the tick / untick key",
+      find_row("MEGA+S image      MEGA+5 task item") > 0 and find_row("MEGA+5 on a task ticks/unticks [x]") > 0)
+x.key("space"); settle(1.2)
+
+# save / load round trip on the floppy
+new_doc("")
+poke_doc("Shopping\n- [ ] apples\n- [x] bread\n  * [X] rye\n")
+saved = doc()
+x.key("ctrl+d"); settle(8)
+st = x.status()
+check("5. task list saved to floppy", "SAVED TO FLOPPY" in st, st.strip())
+x.type("zz"); settle(0.5)
+x.key("ctrl+l"); settle(2)
+if "UNSAVED" in x.status():
+    x.key("d")
+settle(10)
+check("5. floppy load gives the task list back byte for byte", doc() == saved, (repr(doc()[:60]), repr(saved)))
+x.key("ctrl+u"); settle(2.0)
+rows = x.screen()
+y1, y2 = find_row("apples", rows), find_row("bread", rows)
+check("5. reloaded list previews with both boxes", y1 > 0 and y2 > 0 and raw(y1)[1] == G_BOX and raw(y2)[1] == G_BOXX, (y1, y2))
+x.key("Escape"); settle(1.0)
 x.stop()
 
 fails = [r for r in results if not r[1]]

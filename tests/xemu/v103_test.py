@@ -369,8 +369,8 @@ check("2. MEGA+1 on a line: heading, cursor kept after the text", doc() == "# x"
 
 # ------------------------------------------------------------------ 3. Format menu display
 LABELS = ["Heading 1", "Heading 2", "Heading 3", "Bold", "Italic", "Inline code", "Code block",
-          "Bullet list", "Numbered list", "Blockquote", "Link", "Image", "Horizontal rule"]
-KEYS = ["1", "2", "3", "B", "I", "T", "M", "*", "+", "@", "J", "S", "-"]
+          "Bullet list", "Numbered list", "Blockquote", "Link", "Image", "Horizontal rule", "Task item"]  # v1.04: + Task item
+KEYS = ["1", "2", "3", "B", "I", "T", "M", "*", "+", "@", "J", "S", "-", "5"]
 
 
 def check_menu(c):
@@ -396,13 +396,13 @@ def check_menu(c):
         cc = x.colours(y)
         if i != 0 and ((cc[g] & 15) != 14 or (cc[g + 1] & 15) != 14):  # row 0 has the highlight bar
             ok = False; info.append("row %d colour %d/%d" % (y, cc[g], cc[g + 1]))
-    check("3. %d col: Format menu shows all 13 shortcuts right-aligned (MEGA glyph + key), 2+ spaces after the labels" % c, ok, info or gx)
+    check("3. %d col: Format menu shows all %d shortcuts right-aligned (MEGA glyph + key), 2+ spaces after the labels" % (c, len(LABELS)), ok, info or gx)
     fr = raw(1)
     left = list(fr).index(0x04) if 0x04 in fr else -1
     right = list(fr).index(0x05) if 0x05 in fr else -1
     check("3. %d col: Format box inside the screen, frame after the shortcuts" % c, 0 <= left < right < c and gx is not None and right == gx + 3, (left, right, gx))
     bot = raw(2 + len(LABELS))
-    check("3. %d col: box bottom row under the 13th item" % c, 0x06 in bot and 0x07 in bot)
+    check("3. %d col: box bottom row under the last item" % c, 0x06 in bot and 0x07 in bot)
 
 
 new_doc("")
