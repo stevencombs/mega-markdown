@@ -772,9 +772,10 @@ __attribute__((noinline)) static uint8_t shift_sel(uint8_t k)
  * italic are in do_key). MEGA+1/2/3 give $81/$95/$96, MEGA+T/M/J/S give
  * $D4/$CD/$CA/$D3; MEGA+* + @ - give the plain character with the MEGA
  * bit ($08) in MODKEY. Returns the CMD_* or 0. */
-static const uint8_t fmt_keys[] = {0x81, 0x95, 0x96, 0xD4, 0xCD, '*', '+', '@', 0xCA, 0xD3, '-'};
+/* v1.04: MEGA+5 ($98, matrix_to_ascii.vhdl MEGA table) = Task item */
+static const uint8_t fmt_keys[] = {0x81, 0x95, 0x96, 0xD4, 0xCD, '*', '+', '@', 0xCA, 0xD3, '-', 0x98};
 static const uint8_t fmt_cmds[] = {CMD_H1, CMD_H2, CMD_H3, CMD_CODE, CMD_BLOCK, CMD_BULLET,
-                                   CMD_NUM, CMD_QUOTE, CMD_LINK, CMD_IMAGE, CMD_HR};
+                                   CMD_NUM, CMD_QUOTE, CMD_LINK, CMD_IMAGE, CMD_HR, CMD_TASK};
 __attribute__((noinline)) static uint8_t fmt_key(uint8_t k)
 {
     uint8_t i;
@@ -903,7 +904,7 @@ static void do_key(uint8_t k)
         cur_dev = 0;
         set_msg("NEW DOCUMENT");
         break;
-    case CMD_HR: format_cmd(CMD_HR); break;
+    case CMD_HR: case CMD_TASK: format_cmd(k); break;
     default:
         if (k >= CMD_H1 && k <= CMD_IMAGE) format_cmd(k);
         else if (k >= 32 && k <= 126) { type_char(k); sound(1); }
@@ -1092,7 +1093,7 @@ int main(void)
             continue;
         }
         k = shift_sel(k);               /* v1.03: SHIFT + cursor keys select */
-        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_HR)) continue; /* menu-only codes */
+        if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_TASK && k <= CMD_HR)) continue; /* menu-only codes */
         do_key(k);
         /* only an eligible edit keeps the recorded row; any other key (a
          * window, menu or overlay may have drawn over the text and even

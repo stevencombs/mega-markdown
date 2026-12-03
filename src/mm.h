@@ -79,6 +79,7 @@ extern uint16_t row_off[25];
 #define CMD_SAVEAS 0xDD
 #define CMD_THEME  0xDE
 #define CMD_HR     0xDF   /* v1.03: Format > Horizontal rule */
+#define CMD_TASK   0xDB   /* v1.04: Format > Task item (add / tick / untick) */
 
 /* Custom glyphs in the font's control-code slots (tools/mkfont.py). */
 #define G_MEGA   0x01
@@ -92,6 +93,9 @@ extern uint16_t row_off[25];
 #define G_BLOCK  0x09
 #define G_QBAR   0x0A
 #define G_DASH   0x0B
+/* v1.04 task boxes: reversed copies (video_init) of existing glyphs */
+#define G_BOX    (G_BULLET | 0x80)  /* $88: box with a round hole = [ ] */
+#define G_BOXX   ((uint8_t)('x' | 0x80)) /* $F8: box with an x = [x] */
 
 #define FILE_NAME "NOTES.MD"
 #define TAB_WIDTH 4
