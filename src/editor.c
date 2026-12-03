@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - the editor: display, cursor, lists, selection and
+ * MEGA#Markdown v1.04 - the editor: display, cursor, lists, selection and
  * clipboard, undo/redo keys, find & replace, go to line, heading outline,
  * status bar and the main loop.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
@@ -221,55 +221,118 @@ static void sel_range(uint32_t *a, uint32_t *b)
     if (mark < gs) { *a = mark; *b = gs; } else { *a = gs; *b = mark; }
 }
 
+/* v1.04 (M3): dirty-row redraw. After a full redraw lr_* record the
+ * cursor's row (start, next row start, screen row) and the text length.
+ * Typing or deleting one non-newline character next to the cursor with no
+ * selection (type_char, backspace, delete_forward set dr_keep; dr_lo is the
+ * lowest position they touched) then redraws only that row when the row
+ * still starts at lr_rs and the next row starts exactly where the length
+ * change puts it: then no row above can have changed (an edit at or after
+ * lr_rs can only move the row above's break, which moves this row's start)
+ * and every row below shows the same text one or more positions later.
+ * Anything else (reflow, scrolling, selection, gutter, columns, menus,
+ * windows, the mouse) clears dr_ok and the next redraw is a full one. */
+static uint32_t lr_rs, lr_nr, lr_len, dr_lo = END_POS;
+static uint8_t lr_y, lr_gut, lr_cols;
+uint8_t dr_ok, dr_arm, dr_keep;
+
+__attribute__((noinline)) static void dr_touch(uint32_t p)
+{
+    dr_keep = 1;
+    if (p < dr_lo) dr_lo = p;
+}
+
+/* Draw text row y (0-based) from logical position r; n = next_row(r)
+ * (rowbuf holds the row). Positions become 8-bit offsets in the row first
+ * (255 = not in this row), so the column loop needs no 32-bit compares.
+ * Returns 1 if the row ends with a newline. */
+static uint8_t row_a, row_b;
+__attribute__((noinline)) static uint8_t rel8(uint32_t p, uint32_t r, uint8_t before)
+{
+    if (p < r) return before;
+    p -= r;
+    return p > 254 ? 255 : (uint8_t)p;
+}
+__attribute__((noinline)) static uint8_t draw_row(uint8_t y, uint32_t r, uint32_t n, uint32_t s0, uint32_t s1)
+{
+    uint8_t ln = rel8(n == END_POS ? text_len() : n, r, 0);
+    uint8_t cg = rel8(gs, r, 255), a0 = rel8(s0, r, 0), b1 = rel8(s1, r, 0);
+    uint8_t i = 0, c = 0, a = 0, b = 0;
+    uint8_t *d = SCREEN + row_off[y + TEXT_TOP] + gut;
+    for (; i < ln && i < tw; i++) {
+        c = rowbuf[i];  /* v1.03: next_row() already DMA-read this row */
+        if (c == '\n') break;
+        if (c < 32 || c > 126) c = ' ';
+        if (i == cg) c |= 0x80;
+        if (i >= a0 && i < b1) {
+            c |= 0x80;
+            if (b == 0) a = i;
+            b = i + 1;
+        }
+        d[i] = c;
+    }
+    if (i < tw && i == cg && (i < ln || n == END_POS)) d[i++] = ' ' | 0x80;
+    while (i < tw) d[i++] = ' ';
+    row_a = a;
+    row_b = b;
+    return c == '\n';
+}
+
 /* Returns 0 if it stopped early because a key arrived (the hardware typing
  * queue holds only a few keys, so keys come first; the main loop redraws
  * again once the queue is empty). */
 static uint8_t full_redraw;
 static uint8_t redraw(void)
 {
-    uint32_t r, L = text_len(), p, n, lim, s0, s1;
-    uint8_t y, i, c, a, b, nl = 0;
-    uint8_t *d;
+    uint32_t r, n, s0, s1, rs;
+    uint8_t y, nl = 0;
     gut = prefs.lnum ? GUTTER : 0;
     tw = (uint8_t)(cols - gut);
+    /* M3: only the cursor's row changed */
+    if (dr_ok && !full_redraw && mark == NO_MARK && gut == lr_gut && cols == lr_cols
+        && (dr_lo == END_POS || dr_lo >= lr_rs) && row_start(gs) == lr_rs) {
+        n = next_row(lr_rs);
+        r = text_len();
+        if (n == (lr_nr == END_POS ? END_POS : lr_nr + (r - lr_len))) {
+            draw_row(lr_y, lr_rs, n, END_POS, END_POS);
+            lr_nr = n;
+            lr_len = r;
+            dr_lo = END_POS;
+            draw_status();
+            return 1;
+        }
+    }
+    dr_ok = 0;
     keep_cursor_visible();
     sel_range(&s0, &s1);
+    rs = row_start(gs);
     if (gut) { top_line(); nl = ln_first; }
     r = top;
     for (y = 0; y < TEXT_ROWS; y++) {
         if (!full_redraw && PEEK(0xD610)) return 0;
-        d = SCREEN + row_off[y + TEXT_TOP] + gut;
-        i = 0;
-        a = b = 0;
+        row_a = row_b = 0;
         if (gut) gutter((uint8_t)(y + TEXT_TOP), r != END_POS && nl);
         if (r != END_POS) {
             n = next_row(r);
-            lim = (n == END_POS) ? L : n;
-            c = 0;
-            for (p = r; p < lim && i < tw; p++) {
-                c = rowbuf[i];  /* v1.03: next_row() already DMA-read this row */
-                if (c == '\n') break;
-                if (c < 32 || c > 126) c = ' ';
-                if (p == gs) c |= 0x80;
-                if (p >= s0 && p < s1) {
-                    c |= 0x80;
-                    if (b == 0) a = i;
-                    b = i + 1;
-                }
-                d[i++] = c;
-            }
-            nl = c == '\n';        /* the next row starts a new line */
+            if (r == rs) { lr_y = y; lr_nr = n; }
+            nl = draw_row(y, r, n, s0, s1);  /* the next row starts a new line */
             if (nl && gut) ln_inc();
-            if (i < tw && p == gs && (p < lim || n == END_POS)) d[i++] = ' ' | 0x80;
             r = n;
+        } else {
+            memset(SCREEN + row_off[y + TEXT_TOP] + gut, ' ', tw);
         }
-        while (i < tw) d[i++] = ' ';
         row_colour(y + TEXT_TOP, COL_TEXT);
         if (gut) lfill(COLRAM + row_off[y + TEXT_TOP], COL_MENU, GUTTER);
-        if (b > a) lfill(COLRAM + row_off[y + TEXT_TOP] + gut + a, COL_SEL, b - a);
+        if (row_b > row_a) lfill(COLRAM + row_off[y + TEXT_TOP] + gut + row_a, COL_SEL, row_b - row_a);
     }
     menu_bar_draw();
     draw_status();
+    lr_rs = rs;
+    lr_len = text_len();
+    lr_gut = gut;
+    lr_cols = cols;
+    dr_lo = END_POS;
+    dr_ok = s0 == END_POS;
     return 1;
 }
 
@@ -325,6 +388,7 @@ static void type_char(uint8_t c)
         edit_insert_char_join(c);
         return;
     }
+    if (c != '\n') dr_touch(gs);   /* v1.04 M3 */
     edit_insert_char(c);
 }
 
@@ -335,7 +399,8 @@ static void backspace(void)
         delete_selection();
         return;
     }
-    if (gs == 0) return;
+    if (gs == 0) { dr_keep = 1; return; }
+    if (char_at(gs - 1) != '\n') dr_touch(gs - 1);   /* v1.04 M3 */
     if (!bs_chain || bs_chain >= 32) {
         undo_group();
         bs_chain = 0;
@@ -352,6 +417,7 @@ static void delete_forward(void)
         return;
     }
     if (gs >= text_len()) return;
+    if (char_at(gs) != '\n') dr_touch(gs);   /* v1.04 M3 */
     undo_group();
     edit_delete(gs, 1);
 }
@@ -723,6 +789,7 @@ void set_columns(uint8_t c)
 {
     set_mode(c);
     set_msg(cols == 80 ? "80 COLUMNS" : "40 COLUMNS");
+    dr_ok = 0;
     redraw();
 }
 
@@ -808,7 +875,7 @@ static void do_key(uint8_t k)
     case 0x07: case 0xC7: do_goto(); break;
     case 0x0F: case 0xCF: do_outline(); break;
     case 0x1B: case 0xD1: try_quit(); break;
-    case 0x10: case 0xD0: k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
+    case 0x10: case 0xD0: dr_arm = 0; k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
     case 0x15: case 0xD5: preview(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
     case 0xC9: format_cmd(CMD_ITAL); break;
@@ -870,13 +937,45 @@ static void mouse_click(void)
     }
 }
 
+
+#ifdef MM_BENCH
+/* Test-only typing benchmark (tests/xemu/bench_typing.py), compiled only
+ * with MM_CFLAGS=-DMM_BENCH, never in a release build. The test pokes the
+ * key into bench_k and the count into bench_n; the editor then types the
+ * keys through the same path as the main loop (do_key, then redraw) with
+ * sounds off, and counts video frames ($D7FA CPU:FRAMECOUNT) in
+ * bench_frames. */
+volatile uint8_t bench_n, bench_k;
+volatile uint16_t bench_frames;
+static void bench(void)
+{
+    uint8_t f, n = bench_n, snd = prefs.sound;
+    uint16_t t = 0;
+    prefs.sound = 0;
+    while (n--) {
+        f = PEEK(0xD7FA);
+        msg[0] = 0;
+        dr_arm = dr_ok;
+        dr_ok = 0;
+        dr_keep = 0;
+        do_key(bench_k);
+        dr_ok = dr_keep ? dr_arm : 0;
+        while (!redraw()) ;
+        t += (uint8_t)(PEEK(0xD7FA) - f);
+    }
+    prefs.sound = snd;
+    bench_frames = t;
+    bench_n = 0;
+}
+#endif
+
 /* ---- Main loop -------------------------------------------------------------- */
 int main(void)
 {
     uint8_t k, mod, caps_last, caps_now, need_redraw = 0;
 
     uint8_t min_last = 0xFF, idle = 0;
-    extern char __store_len[], __hi_end[], __data_start[], __data_load_start[], __data_size[];
+    extern char __hi_end[], __data_start[], __data_load_start[], __data_size[];
     irq_off();
     /* ld/link.ld puts .data at $1600 (VMA) but the llvm-mos Commodore
      * start-up code never copies it there (it expects .data inside the
@@ -888,7 +987,7 @@ int main(void)
      * window ($B800-$CFFF) then holds the last overlay (packstore.py checks
      * that no overlay starts with the magic). */
     if (__hi_end[0] == 'M' && __hi_end[1] == 'M' && __hi_end[2] == 'Z') {
-        store_unpack((uint16_t)__store_len);
+        store_unpack();
         __hi_end[0] = 0;
     }
     prefs_load();
@@ -933,9 +1032,14 @@ int main(void)
 
         k = get_key();
         if (!k) {
+#ifdef MM_BENCH
+            if (bench_n) { bench(); continue; }
+#endif
             if (mouse_poll()) {
                 msg[0] = 0;
+                dr_ok = dr_arm = 0;
                 mouse_click();
+                dr_ok = 0;
                 need_redraw = 1;
             }
             /* Redraw only when the typing queue is empty, so fast typing is
@@ -953,6 +1057,9 @@ int main(void)
             continue;
         }
         need_redraw = 1;
+        dr_arm = dr_ok;          /* v1.04 M3: only an eligible edit keeps it */
+        dr_ok = 0;
+        dr_keep = 0;
         if (mouse_on) {          /* typing hides the mouse pointer */
             mouse_on = 0;
             spr_pointer(0, 0, 0);
@@ -987,6 +1094,11 @@ int main(void)
         k = shift_sel(k);               /* v1.03: SHIFT + cursor keys select */
         if ((k >= CMD_FIRST && k <= CMD_LAST) || (k >= CMD_SAVE && k <= CMD_HR)) continue; /* menu-only codes */
         do_key(k);
+        /* only an eligible edit keeps the recorded row; any other key (a
+         * window, menu or overlay may have drawn over the text and even
+         * run a full redraw of its own before drawing more) makes the
+         * next redraw a full one */
+        dr_ok = dr_keep ? dr_arm : 0;
     }
     return 0;
 }

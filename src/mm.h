@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.03 - shared declarations.
+ * MEGA#Markdown v1.04 - shared declarations.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #ifndef MM_H
@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.03"
+#define MM_VERSION "1.04"
 /* v1.03 (Tier 1): screen row offsets, row_off[y] = y * cols, filled by
  * set_mode(), so no row address needs a software multiply. */
 extern uint16_t row_off[25];
@@ -110,7 +110,7 @@ extern uint8_t th_bg, th_text, th_status, th_head, th_menu;
 void apply_theme(uint8_t t);
 void ctrl_move(uint8_t k, uint8_t back); /* MEGA+cursor: word / document jumps */
 void ctrl_move_ov(uint8_t k, uint8_t back); /* format.c (overlay) */
-void store_unpack(uint16_t len); /* sys.s: unpack the store into bank 1 */
+void store_unpack(void);  /* sys.s: unpack the ZX0 store into bank 1 (v1.04) */
 
 /* ---- Overlays (ld/link.ld, editor.c ovl_load) --------------------------
  * The PRG carries a store at $B800-$F6FF; main() copies it to bank 1
