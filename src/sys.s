@@ -154,20 +154,128 @@ irq_on:
 	cli
 	rts
 
-; void system_reset(void)
-; Put back the ROM mapping BASIC had (the llvm-mos start-up code hides the
-; ROM at $A000-$CFFF and the KERNAL reset code needs it), then reset through
-; the reset vector at $FFFC.
-.global system_reset
-.section .text.system_reset,"ax",@progbits
-system_reset:
+; void boot_save(void)
+; Capture the VIC-IV charset pointer (all four bytes, including the megabyte
+; in $D06B) and the CPU speed register before the editor replaces them.
+; CHARPTR must be written back after CINT: CINT's hot-register writes
+; recompute the pointer, and a hardcoded $2D000 garbles the font on real
+; hardware where the charset lives in WOM at $FF7E000.
+.global boot_save
+.section .text.boot_save,"ax",@progbits
+boot_save:
+	lda $00
+	sta saved_00
+	lda $D068
+	sta saved_chr
+	lda $D069
+	sta saved_chr+1
+	lda $D06A
+	sta saved_chr+2
+	lda $D06B
+	sta saved_chr+3
+	lda $D060
+	sta saved_scrn
+	lda $D061
+	sta saved_scrn+1
+	lda $D062
+	sta saved_scrn+2
+	lda $D063
+	sta saved_scrn+3
+	lda $D031
+	sta saved_d031
+	rts
+
+.section .bss.boot_saved,"aw",@nobits
+saved_00:
+	.byte 0
+saved_chr:
+	.byte 0, 0, 0, 0
+saved_scrn:
+	.byte 0, 0, 0, 0
+saved_d031:
+	.byte 0
+
+; void basic_leave(void)
+; Put the MEGA65 back into a state BASIC 65 can use: sprites off, SPRPTR16
+; off, hot registers on, KERNAL/BASIC ROM mapped, IOINIT+CINT, then the
+; boot CHARPTR / screen pointer / $D031 when those reads were valid, and
+; the boot CPU speed. The caller returns to BASIC through llvm-mos
+; save-basic (exit), which restores ZP and the hardware stack.
+.global basic_leave
+.section .text.basic_leave,"ax",@progbits
+basic_leave:
 	sei
 	cld
+	lda #0
+	sta $D015          ; sprites off
+	sta $D418          ; SID volume off
+	sta $D057          ; sprite 64-pixel width off
+	sta $D01B          ; sprite/text priority
+	lda #$47           ; VIC-IV knock
+	sta $D02F
+	lda #$53
+	sta $D02F
+	lda $D06E
+	and #$7F           ; SPRPTR16 off
+	sta $D06E
+	lda $D05D
+	ora #$80           ; hot registers on, so CINT's VIC-II writes stick
+	sta $D05D
 	lda #$3F
 	sta $01
 	lda #$64
 	sta $D030
-	jmp ($FFFC)
+	jsr $FF84          ; IOINIT
+	jsr $FF81          ; CINT
+	lda #$47           ; CINT may leave VIC-IV; knock again before CHARPTR
+	sta $D02F
+	lda #$53
+	sta $D02F
+	; If boot_save ran before VIC-IV was knocked, these reads are open bus
+	; ($F0/$F6/$FF). Restoring them blanks the screen, so keep CINT's values.
+	lda saved_d031
+	cmp #$FF
+	beq bs_scrn
+	cmp #$F0
+	beq bs_scrn
+	sta $D031
+bs_scrn:
+	lda saved_scrn
+	cmp #$F0
+	beq bs_chr0
+	cmp #$F6
+	beq bs_chr0
+	sta $D060
+	lda saved_scrn+1
+	sta $D061
+	lda saved_scrn+2
+	sta $D062
+	lda saved_scrn+3
+	sta $D063
+bs_chr0:
+	lda saved_chr
+	cmp #$F0
+	bne bs_chr
+	lda saved_chr+1
+	cmp #$F0
+	beq bs_speed
+bs_chr:
+	lda saved_chr
+	sta $D068
+	lda saved_chr+1
+	sta $D069
+	lda saved_chr+2
+	sta $D06A
+	lda saved_chr+3
+	sta $D06B
+bs_speed:
+	lda saved_00
+	sta $00
+	lda #$3F
+	sta $01
+	lda #$64
+	sta $D030
+	rts
 
 ; uint8_t sd_opendir(void): Hyppo trap $12 (opendir, dos.asm) on the
 ; current directory. Returns the file descriptor, or $FF on failure.

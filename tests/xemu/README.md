@@ -19,6 +19,10 @@ python3 tests/xemu/stage1_test.py build/mega-markdown.prg build/mega-markdown.pr
 `poc_fix_test.py` covers the two PoC v0.1 fixes (40-column left edge and the
 line counter).
 
+`exit_test.py` checks that ESC on a saved document returns to BASIC `READY.`,
+turns sprites off, restores the boot CHARPTR (not the editor font at `$5F000`),
+turns VIC-IV hot registers back on, and marks the Attic recovery copy clean.
+
 ## v1.04 suite
 
 ```sh

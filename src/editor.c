@@ -5,6 +5,7 @@
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"
+#include <stdlib.h>
 
 uint32_t top = 0;            /* logical position of the first shown row */
 uint32_t mark = NO_MARK;     /* selection anchor (the cursor is the other end) */
@@ -803,6 +804,16 @@ void after_load(void)
     wc_invalidate();
 }
 
+/* Leave the editor and return to BASIC 65 READY. Must stay in the low
+ * region: basic_leave() maps the KERNAL/BASIC ROM at $A000-$CFFF, so this
+ * code cannot live in HI_CODE. */
+void basic_exit(void)
+{
+    irq_off();
+    basic_leave();
+    exit(0);
+}
+
 /* ESC, RUN/STOP or CTRL+Q: clear a selection first; quit at once if saved,
  * else ask once more. */
 static void try_quit(void)
@@ -813,7 +824,7 @@ static void try_quit(void)
     }
     if (!ask_unsaved()) return;
     recover_mark_clean();
-    system_reset();
+    basic_exit();
 }
 
 static void save_cur(void)
@@ -978,6 +989,7 @@ int main(void)
     uint8_t min_last = 0xFF, idle = 0;
     extern char __hi_end[], __data_start[], __data_load_start[], __data_size[];
     irq_off();
+    boot_save(); /* CHARPTR + CPU speed, before prefs_load / video_init */
     /* ld/link.ld puts .data at $1600 (VMA) but the llvm-mos Commodore
      * start-up code never copies it there (it expects .data inside the
      * loaded PRG), so copy the initial values from the PRG image here. */

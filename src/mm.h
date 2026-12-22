@@ -191,7 +191,9 @@ void kernal_setbnk00(void);
 void irq_off(void);
 void kernal_enter(void);
 void kernal_leave(void);
-void system_reset(void);
+void boot_save(void);
+void basic_leave(void);
+void basic_exit(void);
 
 /* ---- buffer.c ---------------------------------------------------------- */
 extern uint32_t gs, ge;          /* gap start (== cursor), gap end */
