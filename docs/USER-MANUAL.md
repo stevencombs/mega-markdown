@@ -22,6 +22,8 @@ Published by retroCombs Media, LLC. Copyright (C) 2027 retroCombs Media, LLC. MI
 
 ### 1.2 Loading
 
+Mount `mega-markdown.d81` and reset. The disk's `AUTOBOOT.C65` runs `MEGA-MARKDOWN` by itself. You can also load it by hand:
+
 ```
 DLOAD "MEGA-MARKDOWN"
 RUN
@@ -91,7 +93,7 @@ Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGH
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open..., Save, Save as..., Save to floppy, Load from floppy, Save to SD card, Load from SD card, Quit |
+| **File** | New, Open..., Save, Save as..., Quit |
 | **Edit** | Undo, Redo, Mark selection, Cut, Copy, Paste, Find, Find next, Replace, Go to line |
 | **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule, Task item (v1.04) |
 | **View** | Preview, 80/40 columns, Heading outline |
@@ -174,7 +176,7 @@ Choose **Prefs > Preferences...** (or press **P** in the preview). Preferences o
 
 ### 6.1 Open, Save, Save as, New
 
-- **File > Open...**: press F for the floppy or S for the SD card. The file list opens in a framed window over your text (like Preferences), with the drive and the `[.md only: On/Off]` setting at the top, `.md` files highlighted, and the keys at the bottom of the window. Your text stays visible around it, and it comes back as it was when you press ESC or pick a file. Choose one with UP/DOWN and RETURN. Press **M** to show only `.md` files (the header shows `[.md only: On]`); press M again for all files. The setting stays until you quit.
+- **File > Open...**: press F for the floppy or S for the SD card. The floppy can be a mounted `.d81` or a physical 3.5" disk in drive 8. The file list opens in a framed window over your text (like Preferences), with the drive and the `[.md only: On/Off]` setting at the top, `.md` files highlighted, and `[OPEN]` / `[CANCEL]` at the bottom. Your text stays visible around it, and it comes back as it was when you press ESC or pick a file. Choose one with UP/DOWN and RETURN, or with the mouse: move onto a row to highlight it, click once to select it, and click the selected row again to open it. Click `[OPEN]` or `[CANCEL]`, or `<` / `>` to change page when the list is longer than the window. Press **M** to show only `.md` files (the header shows `[.md only: On]`); press M again for all files. The setting stays until you quit.
 - **File > Save**: saves to the file and drive you last used.
 - **File > Save as...**: pick a drive, then a file to overwrite. On the floppy, press **N** to type a new name.
 - **File > New**: starts an empty `UNTITLED.MD`.

@@ -8,6 +8,10 @@ v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP, ME
 
 - **MEGA+Q and File > Quit always confirm.** A clean document asks `QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O`. Only Y leaves. N, C, ESC and RUN/STOP stay in the editor. A dirty document still uses Save / Discard / Cancel. ESC, CTRL+Q and RUN/STOP still quit a clean document at once, and ESC still clears a selection first.
 - **Prompts after returning to BASIC.** Leaving a KERNAL call unmaps ROM at `$C000`, so MEGA+Q still shows its confirmation after SYS starts the editor again.
+- **Hardware exit and floppy I/O.** VIC-IV registers are saved and restored through the 28-bit I/O window, including CHARPTR, SCRNPTR, COLPTR, LINESTEP and CHRCOUNT, so quitting returns to a normal BASIC 65 screen on a real MEGA65. After a floppy or SD call the editor restores those registers and redraws, including when the floppy is a mounted `.d81`.
+- **File menu.** File contains New, Open..., Save, Save as... and Quit. The separate floppy and SD save/load items are gone; Open and Save as choose the drive.
+- **File selector mouse.** The 1351 pointer stays live in the file list. Hover highlights a row, a click selects it, and a second click on that row opens it. `[OPEN]`, `[CANCEL]`, and page buttons work too.
+- **AUTOBOOT.C65.** `mega-markdown.d81` starts with `AUTOBOOT.C65`, a one-line BASIC program `10 RUN "MEGA-MARKDOWN"`.
 
 - **Version strings:** `1.05` on the loading screen, status bar, About and Help.
 

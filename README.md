@@ -42,7 +42,7 @@
 - **Loading screen:** balanced MEGA65 rainbow strips on both sides of the title (it can be turned off in Prefs).
 - **Preferences** (a framed window over the editor or the preview, with live theme changes): 4 editor themes (Classic MEGA65 Blue is the default, then Dark Charcoal, Retro Amber and Retro Green), a preview theme you pick separately, LF or CRLF line endings, autosave on or off with an interval (5 minutes by default), SID sounds (On by default), the loading screen, an On/Off switch for each status bar item, and Line numbers (Off by default). They're saved as `MM.CFG` on the floppy.
 - **Status bar:** file name and unsaved `*`, line and column, word and character counts, autosave indicator, and the date and clock from the MEGA65 real-time clock.
-- **Files:** File > New / Open... / Save / Save as..., a selector window for the floppy directory and the SD card that highlights `.md` files (press M for `.md` files only), and a Save / Discard / Cancel prompt before unsaved text is lost (New, Open, Quit).
+- **Files:** File > New / Open... / Save / Save as... / Quit. Open and Save as use a selector window for the floppy (mounted `.d81` or physical disk) and the SD card, highlight `.md` files, and accept the keyboard or the 1351 mouse. A Save / Discard / Cancel prompt appears before unsaved text is lost.
 - **Autosave and recovery:** unsaved text is copied to Attic RAM at the interval you set. After a crash and a reset, the next start offers to bring it back.
 
 ## Screenshots (Xemu, MEGA65 ROM)
@@ -56,7 +56,7 @@
 ## Quick start
 
 1. Copy `mega-markdown.d81` to your SD card (or mount it in Xemu as drive 8).
-2. On the MEGA65: `DLOAD "MEGA-MARKDOWN"` then `RUN`.
+2. Reset with that disk mounted. `AUTOBOOT.C65` starts `MEGA-MARKDOWN`. You can also type `DLOAD "MEGA-MARKDOWN"` and `RUN`.
 3. Press any key on the loading screen. CTRL+P opens the menus, and CTRL+A shows the keys.
 
 ### Freezer slot quick-load

@@ -84,7 +84,7 @@ static uint8_t fw_close(uint8_t r)
 /* Returns 1 with cur_name/cur_dev set, or 0 if cancelled. */
 uint8_t files_ov(uint8_t save_as)
 {
-    uint8_t k, dev, n, all, sel = 0, first = 0, y, i;
+    uint8_t k, dev, n, all, sel = 0, first = 0, y, i, click, hit;
     uint8_t vis[128];       /* list index of each shown entry */
     char rec[32], newname[17], head[40], *p;
     k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
@@ -122,12 +122,52 @@ uint8_t files_ov(uint8_t save_as)
             if (i == sel) win_inv(fw_x, fw_w, (uint8_t)(FW_Y + 2 + y));
         }
         if (save_as && dev == 8)
-            fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN  RETURN save  N new name  M .md only  ESC"
-                                               : "RETURN save N new M .md only ESC", COL_HEAD);
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  N new  M .md  < > page"
+                                               : "[OPEN] [CANCEL] N M <>", COL_HEAD);
         else
-            fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN choose  RETURN open  M .md only  ESC cancel"
-                                               : "UP/DN RETURN open M .md only ESC", COL_HEAD);
-        k = wait_key();
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  M .md only  < > page"
+                                               : "[OPEN] [CANCEL] M <>", COL_HEAD);
+        k = 0;
+        click = 0;
+        for (;;) {
+            uint8_t row, col, hit;
+            if (mouse_poll()) { click = 1; break; }
+            if (mouse_on) {
+                row = (uint8_t)(mouse_y >> 3);
+                col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8));
+                if (n && row >= FW_Y + 2 && row < FW_Y + 2 + FW_L &&
+                    col > fw_x && col < fw_x + fw_w - 1) {
+                    hit = (uint8_t)(first + (row - (FW_Y + 2)));
+                    if (hit < n && hit != sel) { sel = hit; break; }
+                }
+            }
+            k = get_key();
+            if (k) break;
+        }
+        if (click) {
+            uint8_t row = (uint8_t)(mouse_y >> 3);
+            uint8_t col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8));
+            if (row == FW_Y + FW_H - 2 && col > fw_x && col < fw_x + fw_w - 1) {
+                if (col < fw_x + 7) k = 0x0D;          /* [OPEN] */
+                else if (col < fw_x + 16) k = 0x1B;    /* [CANCEL] */
+                else if (col >= fw_x + fw_w - 4) {     /* > next page */
+                    if (first + FW_L < n) first = (uint8_t)(first + FW_L);
+                    if (sel < first) sel = first;
+                    continue;
+                } else if (col >= fw_x + fw_w - 7) {   /* < previous page */
+                    first = first > FW_L ? (uint8_t)(first - FW_L) : 0;
+                    if (sel >= first + FW_L) sel = (uint8_t)(first + FW_L - 1);
+                    continue;
+                }
+            } else if (n && row >= FW_Y + 2 && row < FW_Y + 2 + FW_L &&
+                       col > fw_x && col < fw_x + fw_w - 1) {
+                hit = (uint8_t)(first + (row - (FW_Y + 2)));
+                if (hit < n) {
+                    if (hit == sel) k = 0x0D;          /* click selected row opens */
+                    else { sel = hit; continue; }
+                }
+            } else continue;
+        }
         if (k == 0x91 && sel) sel--;
         else if (k == 0x11 && sel + 1 < n) sel++;
         else if (k == 0x1B || k == 0x03) return fw_close(0);

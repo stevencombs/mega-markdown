@@ -26,8 +26,6 @@ typedef struct {
 static const item_t m_file[] = {
     {"New", CMD_NEW, 0}, {"Open...", CMD_OPEN, 0}, {"Save", CMD_SAVE, 0},
     {"Save as...", CMD_SAVEAS, 0},
-    {"Save to floppy", 0x04, M('D')}, {"Load from floppy", 0x0C, M('L')},
-    {"Save to SD card", 0x02, 'B'}, {"Load from SD card", 0x12, M('R')},
     {"Quit", 0xD1, M('Q')}};
 static const item_t m_edit[] = {
     {"Undo", 0x1A, M('Z')}, {"Redo", 0x19, M('Y')}, {"Mark selection", 0x0B, M('K')},
@@ -50,7 +48,7 @@ static const item_t m_prefs[] = {
 static const item_t m_help[] = {{"Keys", 0x01, M('A')}, {"About", CMD_ABOUT, 0}};
 
 static const item_t *const menus[] = {m_file, m_edit, m_format, m_view, m_prefs, m_help};
-static const uint8_t menu_n[] = {9, 10, 14, 3, 2, 2};
+static const uint8_t menu_n[] = {5, 10, 14, 3, 2, 2};
 #pragma clang section rodata=""
 static uint8_t bx, bw; /* open box: left column and width (with the frame) */
 

@@ -139,6 +139,11 @@ kernal_leave:
 	and #$47           ; ROM8/ROMA/ROMC/ROME off; keep PAL, CRAM2K, CROM9
 	sta rom_d030
 	sta $D030
+	; 16-bit $D030 can miss the banking register when MAP or I/O visibility
+	; is wrong. The 28-bit I/O address always reaches it.
+	lda rom_d030
+	ldx #$30
+	jsr vic_write
 	rts
 
 .global rom_d030
@@ -174,127 +179,228 @@ irq_on:
 	cli
 	rts
 
+; 28-bit VIC-IV access. 16-bit $D0xx reads and writes miss the real
+; registers when MAP is set or I/O is not visible, which real MEGA65
+; hardware does more strictly than Xemu. $0FFD3xxx always reaches them.
+; vic_read: X = register low byte ($00-$7F), value returned in A.
+; vic_write: X = register low byte, A = value.
+.section .text.vic_rw,"ax",@progbits
+; X = VIC register offset. Caller must have I/O visible and MAP clear.
+vic_read:
+	lda $D000,x
+	rts
+vic_write:
+	sta $D000,x
+	rts
+
+.global map_clear
+.section .text.map_clear,"ax",@progbits
+map_clear:
+	lda #0
+	tax
+	tay
+	taz
+	map
+	eom
+	rts
+
 ; void boot_save(void)
-; Capture the VIC-IV charset pointer (all four bytes, including the megabyte
-; in $D06B) and the CPU speed register before the editor replaces them.
-; CHARPTR must be written back after CINT: CINT's hot-register writes
-; recompute the pointer, and a hardcoded $2D000 garbles the font on real
-; hardware where the charset lives in WOM at $FF7E000.
+; Capture the BASIC VIC-IV state through the 28-bit I/O window before the
+; editor replaces it. CHARPTR is four bytes: on real hardware the BASIC
+; charset lives in WOM at $FF7E000, and CINT recomputes the pointer, so
+; the saved bytes are written back after CINT.
 .global boot_save
-.section .text.boot_save,"ax",@progbits
+.section .hitext.boot_save,"ax",@progbits
 boot_save:
 	lda $00
 	sta saved_00
-	lda $D068
-	sta saved_chr
-	lda $D069
-	sta saved_chr+1
-	lda $D06A
-	sta saved_chr+2
-	lda $D06B
-	sta saved_chr+3
-	lda $D060
-	sta saved_scrn
-	lda $D061
-	sta saved_scrn+1
-	lda $D062
-	sta saved_scrn+2
-	lda $D063
-	sta saved_scrn+3
-	lda $D031
-	sta saved_d031
+	jsr map_clear
+	lda $01
+	ora #$04
+	sta $01            ; I/O visible
+	lda #$47
+	ldx #$2F
+	jsr vic_write
+	lda #$53
+	ldx #$2F
+	jsr vic_write
+	ldx #0
+bs_save:
+	stx vic_idx
+	lda vic_regs,x
+	tax
+	jsr vic_read
+	ldx vic_idx
+	sta saved_vic,x
+	inx
+	cpx #NVIC
+	bne bs_save
 	rts
 
+.section .rodata.vic_regs,"a",@progbits
+vic_regs:
+	.byte $11,$16,$18,$20,$21,$31,$4C,$4D,$54,$58,$59,$5D,$5E
+	.byte $60,$61,$62,$63,$64,$65,$68,$69,$6A,$6B,$6C,$6D,$6E
+NVIC = 27
+
 .section .bss.boot_saved,"aw",@nobits
+vic_save:
+	.byte 0, 0, 0, 0
+vic_idx:
+	.byte 0
 saved_00:
 	.byte 0
-saved_chr:
-	.byte 0, 0, 0, 0
-saved_scrn:
-	.byte 0, 0, 0, 0
-saved_d031:
-	.byte 0
+saved_vic:
+	.byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
 ; void basic_leave(void)
-; Put the MEGA65 back into a state BASIC 65 can use: sprites off, SPRPTR16
-; off, hot registers on, KERNAL/BASIC ROM mapped, IOINIT+CINT, then the
-; boot CHARPTR / screen pointer / $D031 when those reads were valid, and
-; the boot CPU speed. The caller returns to BASIC through llvm-mos
-; save-basic (exit), which restores ZP and the hardware stack.
+; Return the machine to the BASIC 65 state saved at boot. CINT alone does
+; not put VIC-IV LINESTEP, CHRCOUNT, CHARPTR, SCRNPTR or COLPTR back on
+; real hardware, and a 16-bit restore can miss those registers. Clear MAP,
+; map BASIC ROM, call IOINIT, RESTOR and CINT, then write the saved
+; registers through the 28-bit I/O window.
 .global basic_leave
 .section .text.basic_leave,"ax",@progbits
 basic_leave:
 	sei
 	cld
-	lda #0
-	sta $D015          ; sprites off
-	sta $D418          ; SID volume off
-	sta $D057          ; sprite 64-pixel width off
-	sta $D01B          ; sprite/text priority
-	lda #$47           ; VIC-IV knock
-	sta $D02F
-	lda #$53
-	sta $D02F
-	lda $D06E
-	and #$7F           ; SPRPTR16 off
-	sta $D06E
-	lda $D05D
-	ora #$80           ; hot registers on, so CINT's VIC-II writes stick
-	sta $D05D
+	jsr bl_prepare
+	lda #$37
+	sta $01
+	lda #$64
+	sta $D030
+	jsr $FF84
+	jsr $FF8A
+	jsr $FF81
+	jsr map_clear
+	lda #$3F
+	sta $01            ; I/O visible for the restore writes
+	jsr bl_restore
 	lda #$3F
 	sta $01
 	lda #$64
 	sta $D030
-	jsr $FF84          ; IOINIT
-	jsr $FF81          ; CINT
-	lda #$47           ; CINT may leave VIC-IV; knock again before CHARPTR
-	sta $D02F
+	rts
+
+.section .hitext.bl_prepare,"ax",@progbits
+bl_prepare:
+	; Hitext is visible only while BASIC/KERNAL ROM is unmapped.
+	lda #$44
+	ldx #$30
+	jsr vic_write
+	jsr map_clear
+	lda #$47
+	ldx #$2F
+	jsr vic_write
 	lda #$53
-	sta $D02F
-	; If boot_save ran before VIC-IV was knocked, these reads are open bus
-	; ($F0/$F6/$FF). Restoring them blanks the screen, so keep CINT's values.
-	lda saved_d031
-	cmp #$FF
-	beq bs_scrn
-	cmp #$F0
-	beq bs_scrn
-	sta $D031
-bs_scrn:
-	lda saved_scrn
-	cmp #$F0
-	beq bs_chr0
-	cmp #$F6
-	beq bs_chr0
-	sta $D060
-	lda saved_scrn+1
-	sta $D061
-	lda saved_scrn+2
-	sta $D062
-	lda saved_scrn+3
-	sta $D063
-bs_chr0:
-	lda saved_chr
-	cmp #$F0
-	bne bs_chr
-	lda saved_chr+1
-	cmp #$F0
-	beq bs_speed
-bs_chr:
-	lda saved_chr
-	sta $D068
-	lda saved_chr+1
-	sta $D069
-	lda saved_chr+2
-	sta $D06A
-	lda saved_chr+3
-	sta $D06B
-bs_speed:
+	ldx #$2F
+	jsr vic_write
+	lda #0
+	ldx #$15
+	jsr vic_write
+	ldx #$18
+	jsr vic_write
+	ldx #$57
+	jsr vic_write
+	ldx #$1B
+	jsr vic_write
+	ldx #$6E
+	jsr vic_read
+	and #$7F
+	ldx #$6E
+	jsr vic_write
+	ldx #$5D
+	jsr vic_read
+	ora #$80
+	ldx #$5D
+	jsr vic_write
+	rts
+
+.section .text.bl_restore,"ax",@progbits
+bl_restore:
+	jsr map_clear
+	lda #$47
+	ldx #$2F
+	jsr vic_write
+	lda #$53
+	ldx #$2F
+	jsr vic_write
+	ldx #0
+bs_rest:
+	stx vic_idx
+	lda saved_vic,x
+	pha
+	lda vic_regs,x
+	tax
+	pla
+	jsr vic_write
+	ldx vic_idx
+	inx
+	cpx #NVIC
+	bne bs_rest
+	ldx #$5D
+	jsr vic_read
+	ora #$80
+	ldx #$5D
+	jsr vic_write
 	lda saved_00
 	sta $00
-	lda #$3F
-	sta $01
-	lda #$64
-	sta $D030
+	lda #0
+	ldx #$15
+	jsr vic_write
+	lda #$FF
+	sta $DC00
+	sta $DC02
+	rts
+
+; void editor_vic_fix(void)
+; After a KERNAL call, put the editor screen pointers back through the
+; 28-bit I/O window. ROM must be unmapped so this hitext is visible.
+.global editor_vic_fix
+.section .text.editor_vic_fix,"ax",@progbits
+editor_vic_fix:
+	lda #$47
+	ldx #$2F
+	jsr vic_write
+	lda #$53
+	ldx #$2F
+	jsr vic_write
+	lda cols
+	ldx #$58
+	jsr vic_write
+	lda #0
+	ldx #$59
+	jsr vic_write
+	lda cols
+	ldx #$5E
+	jsr vic_write
+	lda #0
+	ldx #$60
+	jsr vic_write
+	lda #$08
+	ldx #$61
+	jsr vic_write
+	lda #0
+	ldx #$62
+	jsr vic_write
+	ldx #$63
+	jsr vic_write
+	ldx #$64
+	jsr vic_write
+	ldx #$65
+	jsr vic_write
+	lda #$00
+	ldx #$68
+	jsr vic_write
+	lda #$F0
+	ldx #$69
+	jsr vic_write
+	lda #$05
+	ldx #$6A
+	jsr vic_write
+	lda #0
+	ldx #$6B
+	jsr vic_write
 	rts
 
 ; uint8_t sd_opendir(void): Hyppo trap $12 (opendir, dos.asm) on the

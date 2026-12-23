@@ -63,13 +63,14 @@ static void disk_cmd(const char *cmd)
 static void after_kernal(void)
 {
     kernal_leave();
+    /* KERNAL floppy I/O, including a mounted .d81, can change CHARPTR,
+     * SCRNPTR and colour RAM. set_mode writes those registers through the
+     * 28-bit I/O window, then the editor screen is redrawn so the text
+     * and status bar come back instead of a blank white page. */
     set_mode(cols);
-    /* 16-bit $D030 can miss the banking register after BASIC has run.
-     * The 28-bit I/O address reaches it, so ROM at $C000 stays unmapped
-     * and overlay prompts can read their strings. */
-    POKE(0xD02F, 0x47);
-    POKE(0xD02F, 0x53);
-    lpoke(0xFFD3030UL, rom_d030);
+    editor_vic_fix();
+    lpoke(0x0FFD3030UL, rom_d030);
+    editor_refresh();
     flush_keys();
 }
 
