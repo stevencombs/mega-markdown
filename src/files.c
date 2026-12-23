@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - the file browser (overlay 2; Format moved to the menu overlay in v1.03).
+ * MEGA#Markdown v1.05 - the file browser (overlay 2; Format moved to the menu overlay in v1.03).
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */
 #include "mm.h"

@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - the UI overlay (runs in the $BC00 window, see
+ * MEGA#Markdown v1.05 - the UI overlay (runs in the $BC00 window, see
  * ld/link.ld): help and about pages, the loading screen, Preferences, the
  * file browser and the unsaved-changes / recovery prompts.
  * Built without LTO so every string here lives in the overlay.

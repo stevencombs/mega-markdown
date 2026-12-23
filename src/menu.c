@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - resident part of the menus: the menu bar, the
+ * MEGA#Markdown v1.05 - resident part of the menus: the menu bar, the
  * framed boxes, and the 1351 mouse. The drop-down menus themselves run in
  * the menu overlay (menus.c, v1.03).
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).

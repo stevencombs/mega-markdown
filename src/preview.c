@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - Preview: the document rendered with colours, in 40
+ * MEGA#Markdown v1.05 - Preview: the document rendered with colours, in 40
  * or 80 columns. Headings, bold, italic, inline code, fenced code blocks,
  * nested lists, block quotes, links, images (as [IMG: alt]) and rules.
  * Tables are not rendered (out of scope for v1.0).

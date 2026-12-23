@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - the editor: display, cursor, lists, selection and
+ * MEGA#Markdown v1.05 - the editor: display, cursor, lists, selection and
  * clipboard, undo/redo keys, find & replace, go to line, heading outline,
  * status bar and the main loop.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).

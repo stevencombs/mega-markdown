@@ -1,7 +1,7 @@
-# MEGA#Markdown v1.04: User's Manual
+# MEGA#Markdown v1.05: User's Manual
 
 ```
-    **** MEGA#MARKDOWN V1.04 ****
+    **** MEGA#MARKDOWN V1.05 ****
  PUBLISHED BY RETROCOMBS MEDIA, LLC
   64K WORDS OF IDEAS FREE. READY.
 ```
@@ -36,7 +36,7 @@ The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yello
  # My first note                                                <- your text
  * shopping                                                       (rows 1-23)
  * more shopping_
- MEGA#Markdown 1.04 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+ MEGA#Markdown 1.05 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
 ```
 
 The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
@@ -228,7 +228,7 @@ MEGA#Markdown is one `.prg`, so it fits in a Freezer slot:
 
 ## Chapter 9: Quitting
 
-ESC, CTRL+Q or RUN/STOP quits to BASIC 65. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
+ESC, CTRL+Q, RUN/STOP or File > Quit returns cleanly to the BASIC 65 `READY.` prompt. The editor restores the screen, charset and KERNAL state so BASIC is usable again. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
 
 ---
 

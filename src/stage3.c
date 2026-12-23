@@ -1,5 +1,5 @@
 /*
- * MEGA#Markdown v1.04 - resident Stage 3 helpers: themes, overlays,
+ * MEGA#Markdown v1.05 - resident Stage 3 helpers: themes, overlays,
  * preferences defaults, SID sounds, RTC, autosave and crash recovery.
  * Copyright (c) 2027 retroCombs Media, LLC. MIT License (see LICENSE).
  */

@@ -1,6 +1,12 @@
-# MEGA#Markdown v1.0 / v1.01 / v1.02 / v1.03 / v1.04: release notes
+# MEGA#Markdown v1.0 / v1.01 / v1.02 / v1.03 / v1.04 / v1.05: release notes
 
-v1.04 built and tested on Dec 2, 2026 (build string `1.04`), on top of v1.03 (build string `1.03`, Nov 27, 2026), v1.02 (build string `1.02`), v1.01 (build string `1.01`) and v1.0 (build string `1.0`), built on Nov 26, 2026. Published by retroCombs Media, LLC. MIT License.
+v1.05 built on Dec 23, 2026 (build string `1.05`), on top of v1.04 (build string `1.04`, Dec 2, 2026), v1.03 (build string `1.03`, Nov 27, 2026), v1.02 (build string `1.02`), v1.01 (build string `1.01`) and v1.0 (build string `1.0`), built on Nov 26, 2026. Published by retroCombs Media, LLC. MIT License.
+
+## v1.05: graceful exit to BASIC `READY.`
+
+v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP and File > Quit no longer jump through the reset vector. The editor restores sprites, the VIC-IV charset and screen pointers, KERNAL banking and BASIC zero page, then returns to the BASIC 65 `READY.` prompt. Unsaved text still gets the Save / Discard / Cancel prompt, and quitting still marks the Attic RAM recovery copy clean.
+
+- **Version strings:** `1.05` on the loading screen, status bar, About and Help.
 
 ## v1.04: Tier 2 optimizations (smaller, faster typing) + task lists
 

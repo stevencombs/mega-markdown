@@ -39,7 +39,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
 NO_MARK = 0xFFFFFFFF
-VER = "1.04"  # v1.04 build (the v1.03 checks still apply)
+VER = "1.05"  # v1.05 build (the v1.03 checks still apply)
 results = []
 
 
