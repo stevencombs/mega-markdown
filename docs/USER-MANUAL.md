@@ -182,7 +182,7 @@ Choose **Prefs > Preferences...** (or press **P** in the preview). Preferences o
 
 ### 6.2 Unsaved changes
 
-If your text has unsaved changes, New, Open and Quit ask first:
+If your text has unsaved changes, New, Open, ESC, CTRL+Q, RUN/STOP, MEGA+Q and File > Quit ask first:
 
 ```
 UNSAVED CHANGES: [S]AVE  [D]ISCARD  [C]ANCEL
@@ -228,7 +228,15 @@ MEGA#Markdown is one `.prg`, so it fits in a Freezer slot:
 
 ## Chapter 9: Quitting
 
-ESC, CTRL+Q, RUN/STOP or File > Quit returns cleanly to the BASIC 65 `READY.` prompt. The editor restores the screen, charset and KERNAL state so BASIC is usable again. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
+ESC, CTRL+Q or RUN/STOP returns cleanly to the BASIC 65 `READY.` prompt. The editor restores the screen, charset and KERNAL state so BASIC is usable again. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
+
+**MEGA+Q** and **File > Quit** always ask before leaving, even when the document is saved:
+
+```
+QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O
+```
+
+Only **Y** quits. **N**, **C**, ESC or RUN/STOP stays in the editor. If the text has unsaved changes, MEGA+Q and File > Quit show the same Save / Discard / Cancel prompt as New and Open.
 
 ---
 

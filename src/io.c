@@ -64,6 +64,12 @@ static void after_kernal(void)
 {
     kernal_leave();
     set_mode(cols);
+    /* 16-bit $D030 can miss the banking register after BASIC has run.
+     * The 28-bit I/O address reaches it, so ROM at $C000 stays unmapped
+     * and overlay prompts can read their strings. */
+    POKE(0xD02F, 0x47);
+    POKE(0xD02F, 0x53);
+    lpoke(0xFFD3030UL, rom_d030);
     flush_keys();
 }
 

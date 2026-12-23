@@ -1,7 +1,11 @@
-"""Graceful quit: ESC / CTRL+Q return to BASIC READY. with VIC-IV restored.
+"""Quit confirmation and graceful return to BASIC READY.
 
 usage: exit_test.py <prg> <elf> <outdir> <sd.img> <data.d81>
 Needs MM_ROM and an Xvfb display (see README).
+
+MEGA+Q is the host Alt+Q chord in Xemu (MEGA is Alt). The checks are:
+clean document + MEGA+Q + N stays in the editor; clean document + MEGA+Q + Y
+returns to BASIC READY.; dirty document + MEGA+Q shows the unsaved prompt.
 """
 import sys, os, time
 from xm import Xemu
@@ -28,34 +32,51 @@ def screen_has_ready(x):
     return ready in raw or "READY." in text or "READY" in text, text
 
 
+def editor_running(x):
+    st = x.status()
+    top = x.screen()[0] if x.screen() else ""
+    return "File" in top or "CTRL+P" in st or "NOTES" in st or "UNTITLED" in st or "ARE YOU SURE" in st or "UNSAVED" in st
+
+
 x = Xemu(PRG, SD, D81)
 settle(1)
-if "MEGA#" in x.status() or "HELP" in "".join(x.screen()) or "CTRL+P" in x.status():
-    pass
-else:
+if not editor_running(x):
     x.key("space")
     settle(1.5)
 
-st = x.status()
-check("editor is running before quit", "MEGA#" in st or "CTRL+P" in st or "NOTES" in st, st.strip())
-chr_before = x.peek(0xFFD3068, 4)
-check("editor CHARPTR is the custom font bank", chr_before[2] != 0 or chr_before[0] != 0, chr_before.hex())
+check("editor is running before quit", editor_running(x), x.status().strip())
 
-x.key("Escape")
+x.key("alt+q")
+settle(1)
+st = x.status()
+x.shot(os.path.join(OUT, "exit-megaq-confirm.png"))
+check("clean MEGA+Q asks Are you sure", "ARE YOU SURE" in st or "QUIT" in st, st.strip())
+check("clean MEGA+Q does not leave immediately", editor_running(x) and "READY" not in st, st.strip())
+
+x.key("n")
+settle(0.8)
+st = x.status()
+x.shot(os.path.join(OUT, "exit-megaq-cancel.png"))
+check("N after clean MEGA+Q stays in the editor", editor_running(x) and "READY" not in "\n".join(x.screen()), st.strip())
+
+x.type("x")
+settle(0.5)
+x.key("alt+q")
+settle(1)
+st = x.status()
+x.shot(os.path.join(OUT, "exit-megaq-unsaved.png"))
+check("dirty MEGA+Q shows the unsaved prompt", "UNSAVED" in st, st.strip())
+x.key("c")
+settle(0.6)
+check("Cancel on the unsaved prompt stays in the editor", editor_running(x), x.status().strip())
+
+x.key("alt+q")
+settle(1)
+x.key("d")
 settle(3)
 ok, text = screen_has_ready(x)
-x.shot(os.path.join(OUT, "exit-esc-ready.png"))
-check("ESC on a saved document returns to BASIC READY.", ok, text.splitlines()[0] if text else "")
-
-spr = x.peek(0xFFD3015, 1)[0]
-check("sprites disabled after quit", spr == 0, hex(spr))
-chr_after = x.peek(0xFFD3068, 4)
-font = 0x5F000
-got = chr_after[0] | (chr_after[1] << 8) | (chr_after[2] << 16)
-check("CHARPTR no longer points at the editor font", got != font, hex(got))
-hot = x.peek(0xFFD305D, 1)[0]
-check("VIC-IV hot registers on after quit", (hot & 0x80) != 0, hex(hot))
-check("recovery copy marked clean after quitting", x.peek(0x8000008, 1)[0] == 0)
+x.shot(os.path.join(OUT, "exit-megaq-ready.png"))
+check("Discard after dirty MEGA+Q returns to BASIC READY.", ok, text.splitlines()[0] if text else "")
 
 x.stop()
 

@@ -28,7 +28,7 @@ static const item_t m_file[] = {
     {"Save as...", CMD_SAVEAS, 0},
     {"Save to floppy", 0x04, M('D')}, {"Load from floppy", 0x0C, M('L')},
     {"Save to SD card", 0x02, 'B'}, {"Load from SD card", 0x12, M('R')},
-    {"Quit", 0x1B, M('Q')}};
+    {"Quit", 0xD1, M('Q')}};
 static const item_t m_edit[] = {
     {"Undo", 0x1A, M('Z')}, {"Redo", 0x19, M('Y')}, {"Mark selection", 0x0B, M('K')},
     {"Cut", 0x18, M('X')}, {"Copy", 0xC3, M('C')}, {"Paste", 0x16, M('V')},

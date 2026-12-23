@@ -4,7 +4,7 @@
 
 ## New in v1.05
 
-- **Graceful exit to BASIC `READY.`** ESC, CTRL+Q, RUN/STOP and File > Quit restore the MEGA65 screen, charset and KERNAL state and return to the BASIC 65 `READY.` prompt. Unsaved text still gets the Save / Discard / Cancel prompt, and quitting still marks the crash-recovery copy clean.
+- **Graceful exit to BASIC `READY.`** ESC, CTRL+Q, RUN/STOP, MEGA+Q and File > Quit restore the MEGA65 screen, charset and KERNAL state and return to the BASIC 65 `READY.` prompt. MEGA+Q and File > Quit always ask first: unsaved text gets Save / Discard / Cancel, and a clean document asks `QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O`. Only Yes leaves; Escape, RUN/STOP, N or Cancel stays in the editor. Quitting still marks the crash-recovery copy clean.
 
 ## New in v1.04
 
@@ -110,7 +110,7 @@ The MEGA65 Hyppo DOS can't create SD files or make them longer. To save on the S
 | Bullet / numbered list | MEGA+* / MEGA++ |
 | Blockquote / link / image | MEGA+@ / MEGA+J / MEGA+S |
 | Horizontal rule | MEGA+- |
-| Quit | ESC / CTRL+Q / RUN/STOP |
+| Quit | ESC / CTRL+Q / RUN/STOP; MEGA+Q and File > Quit ask first |
 
 The full guide is the [User's Manual](docs/USER-MANUAL.md).
 

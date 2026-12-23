@@ -161,6 +161,7 @@ uint8_t floppy_dir(void);       /* io.c: names into FLIST, returns count */
 void prefs_save(void);          /* io.c: MM.CFG on floppy */
 void prefs_load(void);
 uint8_t ask_unsaved(void);      /* ui: 1 = go ahead, 0 = cancel */
+uint8_t ask_quit_confirm(void); /* MEGA+Q / File > Quit: 1 = leave, 0 = stay */
 void draw_status(void);
 uint8_t sd_opendir(void);
 uint8_t sd_readdir(uint8_t fd);
@@ -172,6 +173,7 @@ void splash_ov(uint8_t wait);
 void prefs_ov(uint8_t over_preview);
 uint8_t files_ov(uint8_t save_as);
 uint8_t unsaved_ov(void);
+uint8_t quit_confirm_ov(void);
 uint8_t recover_ov(void);
 /* MEGA65 start-screen stripe colours */
 #define C_RED 2
@@ -190,6 +192,7 @@ uint16_t hyppo_readfile(void);
 void kernal_setbnk00(void);
 void irq_off(void);
 void kernal_enter(void);
+extern uint8_t rom_d030;       /* $D030 value kernal_leave wants, ROM bits clear */
 void kernal_leave(void);
 void boot_save(void);
 void basic_leave(void);

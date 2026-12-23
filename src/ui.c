@@ -26,7 +26,8 @@ static const char help_text[] =
     "CTRL+L / MEGA+L / F4  load floppy" "\n"
     "CTRL+B / F5  save SD (NOTES.MD 64KB)" "\n"
     "CTRL+R / MEGA+R / F6  load SD" "\n"
-    "ESC / CTRL+Q / MEGA+Q  quit" "\n"
+    "ESC / CTRL+Q  quit" "\n"
+    "MEGA+Q / File > Quit  asks first" "\n"
     "  (unsaved: Save / Discard / Cancel)" "\n"
     "Format: MEGA+key shortcuts (page 3)" "\n"
     "File menu: New, Open, Save, Save as" "\n"
@@ -205,6 +206,21 @@ uint8_t unsaved_ov(void)
             if (cur_dev == 1) sd_save(); else floppy_save();
             return !dirty;
         }
+    }
+}
+
+/* MEGA+Q and File > Quit: unsaved text keeps Save / Discard / Cancel.
+ * A clean document asks Are you sure? Only Y / Yes leaves; ESC, RUN/STOP,
+ * N, C and any other key stay in the editor. */
+uint8_t quit_confirm_ov(void)
+{
+    uint8_t k;
+    if (dirty) return unsaved_ov();
+    for (;;) {
+        k = ask(cols == 80 ? " QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O"
+                           : " QUIT? ARE YOU SURE? [Y]ES [N]O");
+        if (k == 'y') return 1;
+        if (k == 'n' || k == 'c' || k == 0x1B || k == 0x03) return 0;
     }
 }
 

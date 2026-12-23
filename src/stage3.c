@@ -83,6 +83,13 @@ uint8_t ask_unsaved(void)
     return unsaved_ov();
 }
 
+/* MEGA+Q / File > Quit: always confirm. 1 = leave, 0 = stay. */
+uint8_t ask_quit_confirm(void)
+{
+    ovl_load(OV_UI);
+    return quit_confirm_ov();
+}
+
 /* ---- SID (SID 1 at $D400, MEGA65 User's Guide SID appendix) --------------- */
 volatile uint8_t snd_n = 0; /* sounds played (SID registers are write-only) */
 void sound(uint8_t kind)

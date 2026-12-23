@@ -4,7 +4,10 @@ v1.05 built on Dec 23, 2026 (build string `1.05`), on top of v1.04 (build string
 
 ## v1.05: graceful exit to BASIC `READY.`
 
-v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP and File > Quit no longer jump through the reset vector. The editor restores sprites, the VIC-IV charset and screen pointers, KERNAL banking and BASIC zero page, then returns to the BASIC 65 `READY.` prompt. Unsaved text still gets the Save / Discard / Cancel prompt, and quitting still marks the Attic RAM recovery copy clean.
+v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP, MEGA+Q and File > Quit no longer jump through the reset vector. The editor restores sprites, the VIC-IV charset and screen pointers, KERNAL banking and BASIC zero page, then returns to the BASIC 65 `READY.` prompt. Unsaved text still gets the Save / Discard / Cancel prompt, and quitting still marks the Attic RAM recovery copy clean.
+
+- **MEGA+Q and File > Quit always confirm.** A clean document asks `QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O`. Only Y leaves. N, C, ESC and RUN/STOP stay in the editor. A dirty document still uses Save / Discard / Cancel. ESC, CTRL+Q and RUN/STOP still quit a clean document at once, and ESC still clears a selection first.
+- **Prompts after returning to BASIC.** Leaving a KERNAL call unmaps ROM at `$C000`, so MEGA+Q still shows its confirmation after SYS starts the editor again.
 
 - **Version strings:** `1.05` on the loading screen, status bar, About and Help.
 

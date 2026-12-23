@@ -100,8 +100,12 @@ hr_fail:
 ; jumps into $C000-$CFFF code (and its BRK vector, $0316, points at $CE26),
 ; so calling it in that state runs RAM and hangs. kernal_enter restores the
 ; mapping BASIC had when it started us ($01=$3F, $D030=$64, the values the
-; llvm-mos exit code puts back) before any KERNAL call; kernal_leave puts
-; our mapping back. Interrupts stay off; the KERNAL may enable them itself.
+; llvm-mos exit code puts back) before any KERNAL call. kernal_leave puts
+; $01 and $D030 back, with the $D030 ROM-map bits cleared. After a return
+; to BASIC, $D030 is $64: restoring that maps ROM at $C000, overlay strings
+; read as ROM, and prompts draw blank. The KERNAL can also leave MAP set,
+; so kernal_leave clears MAP before it writes $D030. Interrupts stay off;
+; the KERNAL may enable them itself.
 .global kernal_enter
 .section .text.kernal_enter,"ax",@progbits
 kernal_enter:
@@ -120,11 +124,27 @@ kernal_enter:
 .section .text.kernal_leave,"ax",@progbits
 kernal_leave:
 	sei
-	lda saved_d030
-	sta $D030
+	; A KERNAL call can leave the 45GS02 MAP registers set, so a 16-bit
+	; store to $D030 misses the banking register and ROM stays mapped at
+	; $C000. Clear MAP, put $01 back, then unmap ROM.
+	lda #0
+	tax
+	tay
+	taz
+	map
+	eom
 	lda saved_01
 	sta $01
+	lda saved_d030
+	and #$47           ; ROM8/ROMA/ROMC/ROME off; keep PAL, CRAM2K, CROM9
+	sta rom_d030
+	sta $D030
 	rts
+
+.global rom_d030
+.section .bss.rom_d030,"aw",@nobits
+rom_d030:
+	.byte 0
 
 .section .bss.kernal_saved,"aw",@nobits
 saved_01:

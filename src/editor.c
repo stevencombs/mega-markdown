@@ -827,6 +827,14 @@ static void try_quit(void)
     basic_exit();
 }
 
+/* MEGA+Q and File > Quit always confirm, even when the document is clean. */
+static void try_quit_confirm(void)
+{
+    if (!ask_quit_confirm()) return;
+    recover_mark_clean();
+    basic_exit();
+}
+
 static void save_cur(void)
 {
     if (cur_dev == 1) sd_save(); else floppy_save();
@@ -886,7 +894,8 @@ static void do_key(uint8_t k)
     case 0x05: case 0x08: case 0xC5: case 0xC8: do_replace(); break;
     case 0x07: case 0xC7: do_goto(); break;
     case 0x0F: case 0xCF: do_outline(); break;
-    case 0x1B: case 0xD1: try_quit(); break;
+    case 0x1B: try_quit(); break;
+    case 0xD1: try_quit_confirm(); break;
     case 0x10: case 0xD0: dr_arm = 0; k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
     case 0x15: case 0xD5: preview(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
