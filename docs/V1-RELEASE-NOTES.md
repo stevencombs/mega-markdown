@@ -12,6 +12,8 @@ v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP, ME
 - **File menu.** File contains New, Open..., Save, Save as... and Quit. The separate floppy and SD save/load items are gone; Open and Save as choose the drive.
 - **File selector mouse.** The 1351 pointer stays live in the file list. Hover highlights a row, a click selects it, and a second click on that row opens it. `[OPEN]`, `[CANCEL]`, and page buttons work too.
 - **AUTOBOOT.C65.** `mega-markdown.d81` starts with `AUTOBOOT.C65`, a one-line BASIC program `10 RUN "MEGA-MARKDOWN"`.
+- **Startup on ROM 920413.** Clearing the 45GS02 MAP now leaves interrupts disabled. EOM turns IRQs back on, and with the KERNAL unmapped that interrupt returned straight to `READY.` on real hardware.
+- **Preview ESC.** Leaving Preview restores the editor VIC-IV pointers, colours and screen, and drops a leftover ESC so it cannot be read as Quit.
 
 - **Version strings:** `1.05` on the loading screen, status bar, About and Help.
 

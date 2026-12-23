@@ -65,7 +65,16 @@ void preview(void)
         ovl_load(OV_UI);
         prefs_ov(1);
     }
+    /* ESC leaves the preview overlay. Put the editor VIC-IV state back
+     * before redrawing: on real hardware a stale MAP or screen pointer
+     * leaves the preview's blue page on screen, and a leftover ESC would
+     * be read by the editor as Quit. */
+    map_clear();
+    set_mode(cols);
+    editor_vic_fix();
     apply_theme(prefs.theme);
+    editor_refresh();
+    flush_keys();
 }
 
 /* MEGA+cursor keys: the code is in the menu/Format overlay (v1.03). */

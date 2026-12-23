@@ -195,6 +195,7 @@ void kernal_enter(void);
 extern uint8_t rom_d030;       /* $D030 value kernal_leave wants, ROM bits clear */
 void kernal_leave(void);
 void editor_vic_fix(void);     /* rewrite editor VIC-IV pointers via 28-bit I/O */
+void map_clear(void);          /* clear the 45GS02 MAP and leave IRQs off */
 void boot_save(void);
 void basic_leave(void);
 void basic_exit(void);

@@ -133,6 +133,7 @@ kernal_leave:
 	taz
 	map
 	eom
+	sei                ; EOM turns IRQs back on
 	lda saved_01
 	sta $01
 	lda saved_d030
@@ -196,12 +197,17 @@ vic_write:
 .global map_clear
 .section .text.map_clear,"ax",@progbits
 map_clear:
+	sei
 	lda #0
 	tax
 	tay
 	taz
 	map
 	eom
+	; EOM re-enables interrupts even when they were disabled. The editor
+	; runs with IRQs off, and after MAP is cleared the KERNAL is not at
+	; $E000, so an IRQ here returns straight to BASIC on real hardware.
+	sei
 	rts
 
 ; void boot_save(void)
@@ -210,7 +216,9 @@ map_clear:
 ; charset lives in WOM at $FF7E000, and CINT recomputes the pointer, so
 ; the saved bytes are written back after CINT.
 .global boot_save
-.section .hitext.boot_save,"ax",@progbits
+; Low memory: BASIC 65 leaves MAP set, and clearing MAP from $A000 can
+; hide the code that is currently running on real hardware.
+.section .text.boot_save,"ax",@progbits
 boot_save:
 	lda $00
 	sta saved_00
@@ -282,7 +290,7 @@ basic_leave:
 	sta $D030
 	rts
 
-.section .hitext.bl_prepare,"ax",@progbits
+.section .text.bl_prepare,"ax",@progbits
 bl_prepare:
 	; Hitext is visible only while BASIC/KERNAL ROM is unmapped.
 	lda #$44

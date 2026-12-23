@@ -809,7 +809,16 @@ void after_load(void)
  * code cannot live in HI_CODE. */
 void basic_exit(void)
 {
+    uint8_t n;
     irq_off();
+    /* Hold here until the quit key is released. A press still down when
+     * BASIC returns is typed again under READY. */
+    for (n = 0; n < 40; n++) {
+        flush_keys();
+        while (PEEK(0xD012) != 0x40) {}
+        while (PEEK(0xD012) == 0x40) {}
+    }
+    flush_keys();
     basic_leave();
     exit(0);
 }
@@ -897,7 +906,7 @@ static void do_key(uint8_t k)
     case 0x1B: try_quit(); break;
     case 0xD1: try_quit_confirm(); break;
     case 0x10: case 0xD0: dr_arm = 0; k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
-    case 0x15: case 0xD5: preview(); break;
+    case 0x15: case 0xD5: preview(); flush_keys(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
     case 0xC9: format_cmd(CMD_ITAL); break;
     case CMD_PREFS: ui(); prefs_ov(0); apply_theme(prefs.theme); set_mode(cols); break;
