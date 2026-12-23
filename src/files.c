@@ -40,26 +40,6 @@ static uint8_t sd_list(void)
     return n;
 }
 
-static uint8_t name_entry(char *buf)
-{
-    uint8_t n = (uint8_t)strlen(buf), k;
-    char line[40], *p;
-    for (;;) {
-        p = put_str(line, " NAME: ");
-        p = put_str(p, buf);
-        put_str(p, "_")[0] = 0;
-        status_line(line);
-        k = wait_key();
-        if (k == 0x0D) return n > 0;
-        if (k == 0x1B || k == 0x03) return 0;
-        if (k == 0x14 && n) buf[--n] = 0;
-        else if (k > 32 && k < 127 && k != '"' && k != ',' && k != ':' && n < 16) {
-            buf[n++] = (char)k;
-            buf[n] = 0;
-        }
-    }
-}
-
 /* ".md only" filter (M key), kept for the session (v1.01). */
 static uint8_t md_only = 0;
 
@@ -77,15 +57,21 @@ static uint8_t fw_x, fw_w;
 
 static uint8_t fw_close(uint8_t r)
 {
+    /* Dialogs and a false KERNAL touch can leave CHARPTR on the BASIC
+     * charset. Put the editor font and screen pointers back first. */
+    set_mode(cols);
+    editor_vic_fix();
     editor_refresh();
     return r;
 }
 
-/* Returns 1 with cur_name/cur_dev set, or 0 if cancelled. */
+/* Returns 1 with cur_name/cur_dev set, or 0 if cancelled. Esc never
+ * changes cur_name and never starts a save. */
 uint8_t files_ov(uint8_t save_as)
 {
-    uint8_t k, dev, n, all, sel = 0, first = 0, y, i, click, hit;
+    uint8_t k, dev, n, all, sel = 0, first = 0, y, i, click, hit, namelen = 0;
     uint8_t vis[128];       /* list index of each shown entry */
+    uint16_t last_mx = 0xFFFF, last_my = 0xFFFF;
     char rec[32], newname[17], head[40], *p;
     k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
     if (k == 'f') dev = 8;
@@ -95,9 +81,13 @@ uint8_t files_ov(uint8_t save_as)
     all = dev == 8 ? floppy_dir() : sd_list();
     if (all == 0xFF) {
         if (!msg[0]) set_msg(dev == 8 ? "DISK: NO DRIVE 8" : "SD: NO DIRECTORY");
-        return 0;
+        return fw_close(0);
     }
-    if (save_as && dev == 8) strcpy(newname, cur_name);
+    newname[0] = 0;
+    if (save_as) {
+        strcpy(newname, cur_name);
+        namelen = (uint8_t)strlen(newname);
+    }
     fw_w = cols == 80 ? 56 : 38;
     fw_x = (uint8_t)((cols - fw_w) / 2);
     status_line(save_as ? " SAVE AS" : " OPEN FILE");
@@ -121,18 +111,28 @@ uint8_t files_ov(uint8_t save_as)
             fw_row((uint8_t)(FW_Y + 2 + y), rec, is_md(rec) ? COL_HEAD : COL_TEXT);
             if (i == sel) win_inv(fw_x, fw_w, (uint8_t)(FW_Y + 2 + y));
         }
-        if (save_as && dev == 8)
-            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  N new  M .md  < > page"
-                                               : "[OPEN] [CANCEL] N M <>", COL_HEAD);
-        else
+        if (save_as) {
+            p = put_str(head, "NAME: ");
+            p = put_str(p, newname);
+            put_str(p, "_")[0] = 0;
+            fw_row(FW_Y + FW_H - 3, head, COL_HEAD);
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[SAVE] [CANCEL]  type a name  < > page"
+                                               : "[SAVE] [CANCEL] <>", COL_HEAD);
+        } else
             fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  M .md only  < > page"
                                                : "[OPEN] [CANCEL] M <>", COL_HEAD);
         k = 0;
         click = 0;
         for (;;) {
-            uint8_t row, col, hit;
-            if (mouse_poll()) { click = 1; break; }
-            if (mouse_on) {
+            uint8_t row, col;
+            /* Keyboard first: Esc must cancel even if the mouse fire line
+             * twitches while the key is scanned. */
+            k = get_key();
+            if (k) break;
+            if (mouse_poll() && !PEEK(0xD610)) { click = 1; break; }
+            if (mouse_on && (mouse_x != last_mx || mouse_y != last_my)) {
+                last_mx = mouse_x;
+                last_my = mouse_y;
                 row = (uint8_t)(mouse_y >> 3);
                 col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8));
                 if (n && row >= FW_Y + 2 && row < FW_Y + 2 + FW_L &&
@@ -141,15 +141,14 @@ uint8_t files_ov(uint8_t save_as)
                     if (hit < n && hit != sel) { sel = hit; break; }
                 }
             }
-            k = get_key();
-            if (k) break;
         }
+        if (k == 0x1B || k == 0x03) return fw_close(0);
         if (click) {
             uint8_t row = (uint8_t)(mouse_y >> 3);
             uint8_t col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8));
             if (row == FW_Y + FW_H - 2 && col > fw_x && col < fw_x + fw_w - 1) {
-                if (col < fw_x + 7) k = 0x0D;          /* [OPEN] */
-                else if (col < fw_x + 16) k = 0x1B;    /* [CANCEL] */
+                if (col < fw_x + 7) k = 0x0D;          /* [OPEN] / [SAVE] */
+                else if (col < fw_x + 16) return fw_close(0); /* [CANCEL] */
                 else if (col >= fw_x + fw_w - 4) {     /* > next page */
                     if (first + FW_L < n) first = (uint8_t)(first + FW_L);
                     if (sel < first) sel = first;
@@ -163,21 +162,37 @@ uint8_t files_ov(uint8_t save_as)
                        col > fw_x && col < fw_x + fw_w - 1) {
                 hit = (uint8_t)(first + (row - (FW_Y + 2)));
                 if (hit < n) {
-                    if (hit == sel) k = 0x0D;          /* click selected row opens */
+                    if (save_as) {
+                        sel = hit;
+                        lcopy(FLIST + (uint16_t)vis[sel] * 32, (uint32_t)rec, 32);
+                        rec[16] = 0;
+                        strcpy(newname, rec);
+                        namelen = (uint8_t)strlen(newname);
+                        continue;
+                    }
+                    if (hit == sel) k = 0x0D;          /* second click opens */
                     else { sel = hit; continue; }
                 }
             } else continue;
         }
         if (k == 0x91 && sel) sel--;
         else if (k == 0x11 && sel + 1 < n) sel++;
-        else if (k == 0x1B || k == 0x03) return fw_close(0);
-        else if (k == 'm' || k == 'M') { md_only ^= 1; sel = 0; first = 0; }
-        else if ((k == 'n' || k == 'N') && save_as && dev == 8) {
-            if (!name_entry(newname)) continue;
+        else if ((k == 'm' || k == 'M') && !save_as) { md_only ^= 1; sel = 0; first = 0; }
+        if (save_as && (k == 0x91 || k == 0x11) && n) {
+            lcopy(FLIST + (uint16_t)vis[sel] * 32, (uint32_t)rec, 32);
+            rec[16] = 0;
+            strcpy(newname, rec);
+            namelen = (uint8_t)strlen(newname);
+        }
+        else if (save_as && k == 0x14 && namelen) newname[--namelen] = 0;
+        else if (save_as && k > 32 && k < 127 && k != '"' && k != ',' && k != ':' && namelen < 16) {
+            newname[namelen++] = (char)k;
+            newname[namelen] = 0;
+        } else if (k == 0x0D && save_as && namelen) {
             strcpy(cur_name, newname);
-            cur_dev = 8;
+            cur_dev = dev;
             return fw_close(1);
-        } else if (k == 0x0D && n) {
+        } else if (k == 0x0D && n && !save_as) {
             lcopy(FLIST + (uint16_t)vis[sel] * 32, (uint32_t)rec, 32);
             rec[16] = 0;
             strcpy(cur_name, rec);

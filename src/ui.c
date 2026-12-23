@@ -12,8 +12,8 @@
  * $A000+ region with the code that shows it. */
 static const char help_text[] =
     "MEGA#Markdown " MM_VERSION "   HELP 1/3" "\n"
+    "Beta, not 1.0. Bugs: github.com/stevencombs" "\n"
     "(c) 2027 retroCombs Media, LLC  MIT" "\n"
-    "" "\n"
     "CTRL+P / MEGA+P  menus (or click bar)" "\n"
     "  LEFT/RIGHT menu  UP/DOWN item" "\n"
     "  RETURN choose    ESC close" "\n"
@@ -82,6 +82,7 @@ static const char help_text[] =
 static const char about_text[] =
     "MEGA#Markdown " MM_VERSION "\n"
     "\n"
+    "Beta, not yet stable 1.0.\n"
     "A Markdown editor for the MEGA65.\n"
     "(c) 2027 retroCombs Media, LLC  MIT\n"
     "retroCombs.com\n"
@@ -203,6 +204,7 @@ uint8_t unsaved_ov(void)
         if (k == 'd') return 1;
         if (k == 'c' || k == 0x1B || k == 0x03) return 0;
         if (k == 's') {
+            if (cur_dev == 0) return 2; /* caller opens Save As */
             if (cur_dev == 1) sd_save(); else floppy_save();
             return !dirty;
         }

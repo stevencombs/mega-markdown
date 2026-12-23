@@ -18,9 +18,10 @@ MEMORY {
      * down). llvm-mos keeps most locals in static frames, not on this stack. */
     ram (rw) : ORIGIN = 0x2001, LENGTH = 0x7dff
     stk (rw) : ORIGIN = 0x9e00, LENGTH = 0x0200
-    hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x1800
-    /* Overlay window $B800-$CFFF (6 KB): overlays run here (ovl.c). */
-    ovw (rx) : ORIGIN = 0xb800, LENGTH = 0x1800
+    hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x19d0
+    /* Overlay window $B9D0-$CFFF: overlays run here (ovl.c). $B800-$B9CF
+     * stays resident so the low region can spare a little code. */
+    ovw (rx) : ORIGIN = 0xb9d0, LENGTH = 0x1630
     /* Store image from $B800 (v1.03: may run past $FFFF; 24 KB max, bank 1
      * $12000-$17FFF below the file list at $18000): the font and the
      * overlay images, as main() needs them in bank 1. tools/packstore.py
@@ -60,11 +61,11 @@ SECTIONS {
     /* v1.03: the font first (its address must stay 16-bit), then the four
      * overlays; the store image may run past $FFFF (offsets: __ov?_off). */
     .fontd 0xb800 : AT(0xb800) { *(.store.font) } >store
-    .ovp 0xb800 : AT(LOADADDR(.fontd) + SIZEOF(.fontd)) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
-    .ovu 0xb800 : AT(LOADADDR(.ovp) + SIZEOF(.ovp)) { *ui.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
-    .ovx 0xb800 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovp 0xb9d0 : AT(LOADADDR(.fontd) + SIZEOF(.fontd)) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovu 0xb9d0 : AT(LOADADDR(.ovp) + SIZEOF(.ovp)) { *ui.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovx 0xb9d0 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     /* v1.03: drop-down menus + Format + MEGA+cursor jumps (menus.o, format.o) */
-    .ovm 0xb800 : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *menus.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovm 0xb9d0 : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *menus.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     /* v1.04 (M2): static call frames of the -fnonreentrant overlay objects.
      * Only one overlay runs at a time and none of them keeps anything in its
      * frames between calls, so they share $1F00-$1FFF (free for programs
@@ -90,11 +91,11 @@ __ovx_off = __ovx_lma - 0xb800;
 __ovm_off = __ovm_lma - 0xb800;
 __store_end = LOADADDR(.ovm) + SIZEOF(.ovm);
 __store_len = __store_end - 0xb800;
-ASSERT(SIZEOF(.ovp) <= 0x1800, "preview overlay larger than the window")
-ASSERT(SIZEOF(.ovu) <= 0x1800, "ui overlay larger than the window")
-ASSERT(SIZEOF(.ovx) <= 0x1800, "ovx overlay larger than the window")
-ASSERT(SIZEOF(.hitext) <= 0x1800, "hi code past $B7FF")
-ASSERT(SIZEOF(.ovm) <= 0x1800, "menu overlay larger than the window")
+ASSERT(SIZEOF(.ovp) <= 0x1630, "preview overlay larger than the window")
+ASSERT(SIZEOF(.ovu) <= 0x1630, "ui overlay larger than the window")
+ASSERT(SIZEOF(.ovx) <= 0x1630, "ovx overlay larger than the window")
+ASSERT(SIZEOF(.hitext) <= 0x19d0, "hi code past $B9CF")
+ASSERT(SIZEOF(.ovm) <= 0x1630, "menu overlay larger than the window")
 ASSERT(SIZEOF(.ovpf) <= 0x100 && SIZEOF(.ovuf) <= 0x100 && SIZEOF(.ovmf) <= 0x100, "overlay frames past $1FFF")
 ASSERT(ADDR(.noinit) + SIZEOF(.noinit) <= 0x1e00, "variables past $1DFF (Hyppo page at $1E00)")
 ASSERT(__store_len <= 0x6000, "store image past bank 1 $17FFF (FLIST is at $18000)")

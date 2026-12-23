@@ -40,11 +40,19 @@ class Xemu:
         self.proc = subprocess.Popen(["timeout", "1200"] + args, env=ENV,
                                      stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         time.sleep(8)
-        # dismiss the "no Xemu signature on SD image" pop-ups
-        for _ in range(3):
-            sh("xdotool mousemove 250 138 click 1 >/dev/null 2>&1")
-            time.sleep(2)
-        sh("xdotool mousemove 640 500 click 1 >/dev/null 2>&1")
+        # dismiss the "no Xemu signature on SD image" pop-ups.
+        # The OK button sits near the bottom centre of that dialog.
+        for _ in range(4):
+            sh("xdotool mousemove 640 575 click 1 >/dev/null 2>&1")
+            time.sleep(1)
+            sh("xdotool mousemove 640 575 click 1 >/dev/null 2>&1")
+            time.sleep(1)
+        sh("xdotool search --name 'MEGA65 - Xemu' windowactivate --sync >/dev/null 2>&1")
+        sh("xdotool mousemove 640 400 click 1 >/dev/null 2>&1")
+        # OpenROM can stop on the hypervisor utility menu. Escape continues to BASIC.
+        sh("xdotool key --delay 80 Escape >/dev/null 2>&1")
+        time.sleep(1.5)
+        sh("xdotool key --delay 80 Escape >/dev/null 2>&1")
         self.connect()
         if wait_ready:
             for _ in range(60):

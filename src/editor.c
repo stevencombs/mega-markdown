@@ -40,6 +40,7 @@ static uint32_t next_row(uint32_t p)
     return p + last + 1;
 }
 
+HI_CODE
 static uint32_t row_start(uint32_t p)
 {
     uint32_t r = line_start(p), n;
@@ -49,14 +50,17 @@ static uint32_t row_start(uint32_t p)
         r = n;
     }
 }
+#pragma clang section text="" rodata=""
 
 /* Highest cursor column in the row starting at r (never underflows). */
+HI_CODE
 static uint32_t row_limit(uint32_t r)
 {
     uint32_t n = next_row(r), L = text_len();
     if (n == END_POS) return L > r ? L - r : 0;
     return n > r ? n - r - 1 : 0;
 }
+#pragma clang section text="" rodata=""
 
 static void cursor_up(void)
 {
@@ -248,12 +252,16 @@ __attribute__((noinline)) static void dr_touch(uint32_t p)
  * (255 = not in this row), so the column loop needs no 32-bit compares.
  * Returns 1 if the row ends with a newline. */
 static uint8_t row_a, row_b;
+HI_CODE
 __attribute__((noinline)) static uint8_t rel8(uint32_t p, uint32_t r, uint8_t before)
 {
     if (p < r) return before;
     p -= r;
     return p > 254 ? 255 : (uint8_t)p;
 }
+#pragma clang section text="" rodata=""
+/* Row painting runs only while the editor owns $A000, never during a KERNAL call. */
+HI_CODE
 __attribute__((noinline)) static uint8_t draw_row(uint8_t y, uint32_t r, uint32_t n, uint32_t s0, uint32_t s1)
 {
     uint8_t ln = rel8(n == END_POS ? text_len() : n, r, 0);
@@ -278,6 +286,7 @@ __attribute__((noinline)) static uint8_t draw_row(uint8_t y, uint32_t r, uint32_
     row_b = b;
     return c == '\n';
 }
+#pragma clang section text="" rodata=""
 
 /* Returns 0 if it stopped early because a key arrived (the hardware typing
  * queue holds only a few keys, so keys come first; the main loop redraws
@@ -804,6 +813,15 @@ void after_load(void)
     wc_invalidate();
 }
 
+/* Wait for one video frame, but never spin forever if $D012 is stuck. */
+static void wait_exit_frame(void)
+{
+    uint16_t guard = 0;
+    while (lpeek(0x0FFD3012UL) != 0x40 && ++guard) {}
+    guard = 0;
+    while (lpeek(0x0FFD3012UL) == 0x40 && ++guard) {}
+}
+
 /* Leave the editor and return to BASIC 65 READY. Must stay in the low
  * region: basic_leave() maps the KERNAL/BASIC ROM at $A000-$CFFF, so this
  * code cannot live in HI_CODE. */
@@ -815,8 +833,7 @@ void basic_exit(void)
      * BASIC returns is typed again under READY. */
     for (n = 0; n < 40; n++) {
         flush_keys();
-        while (PEEK(0xD012) != 0x40) {}
-        while (PEEK(0xD012) == 0x40) {}
+        wait_exit_frame();
     }
     flush_keys();
     basic_leave();
@@ -844,9 +861,18 @@ static void try_quit_confirm(void)
     basic_exit();
 }
 
+void save_document(void)
+{
+    if (cur_dev == 0) {
+        ovl_load(OV_X);
+        if (!files_ov(1)) return;
+    }
+    if (cur_dev == 1) sd_save(); else floppy_save();
+}
+
 static void save_cur(void)
 {
-    if (cur_dev == 1) sd_save(); else floppy_save();
+    save_document();
 }
 
 static void ui(void) { ovl_load(OV_UI); }

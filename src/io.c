@@ -36,7 +36,7 @@ static uint8_t open_ch15(void)
     cbm_k_setnam("");
     if (cbm_k_open() || (cbm_k_readst() & 0x80)) {
         cbm_k_close(15);
-        set_msg("DISK: NO DRIVE 8 (MOUNT A D81)");
+        set_msg("DISK: NO DRIVE 8");
         return 0;
     }
     return 1;
@@ -109,6 +109,8 @@ void floppy_save(void)
         dirty = 0;
         cur_dev = 8;
         set_msg("SAVED TO FLOPPY (UNIT 8)");
+    } else if (!msg[0]) {
+        set_msg("DISK: SAVE FAILED");
     }
     after_kernal();
     if (!dirty) { recover_mark_clean(); sound(2); }
@@ -127,13 +129,23 @@ uint8_t floppy_dir(void)
     if (cbm_k_open() == 0 && cbm_k_chkin(2) == 0) {
         cbm_k_chrin(); cbm_k_chrin();            /* load address */
         while (n < 128) {
+            uint8_t guard = 0, st;
+            if (cbm_k_readst() & 0xC3) break;
             cbm_k_chrin();                        /* line link */
             c = cbm_k_chrin();
-            if (cbm_k_readst() & 0x40) break;
+            st = cbm_k_readst();
+            if (st & 0xC3) break;                 /* EOF, timeout, or device gone */
             cbm_k_chrin(); cbm_k_chrin();         /* block count */
             q = 0; i = 0;
-            while ((c = cbm_k_chrin()) != 0) {
-                if (cbm_k_readst() & 0xBF) break;
+            /* CBDOS can report EOF without a trailing 0. Stop on EOF, any
+             * error, a 0 byte, or a runaway line so a mounted .d81 cannot
+             * leave the editor stuck on READING DIRECTORY. */
+            while (guard < 80) {
+                c = cbm_k_chrin();
+                st = cbm_k_readst();
+                guard++;
+                if (c == 0 || (st & 0x40)) break;
+                if (st & 0x83) break;
                 if (c == '"') q++;
                 else if (q == 1 && i < 16) fname[i++] = (char)c;
             }
@@ -142,8 +154,15 @@ uint8_t floppy_dir(void)
                 lcopy((uint32_t)fname, FLIST + (uint16_t)n * 32, 17);
                 n++;
             }
-            if (cbm_k_readst() & 0x40) break;
+            if (cbm_k_readst() & 0x43) break;
         }
+    } else {
+        cbm_k_clrch();
+        cbm_k_close(2);
+        cbm_k_close(15);
+        set_msg("DISK: DIRECTORY FAILED");
+        after_kernal();
+        return 0xFF;
     }
     cbm_k_clrch();
     cbm_k_close(2);
@@ -303,6 +322,19 @@ static uint8_t sd_open_notes(void)
     strcpy((char *)HYPPO_PAGE, cur_name);
     fd = sd_open((const char *)HYPPO_PAGE);
     if (fd < 0xFD) return fd;
+    /* Hyppo mkfile ($1E) can create a missing file on newer cores. If the
+     * trap is absent or fails, keep the exact error: never pretend a save
+     * succeeded. */
+    if (fd == 0xFE) {
+        uint8_t err = hyppo_mkfile();
+        if (err == 0 || err == 0x8D) {
+            fd = sd_open((const char *)HYPPO_PAGE);
+            if (fd < 0xFD) return fd;
+        } else {
+            sd_error("SD: CANNOT CREATE", err ? err : hyppo_geterror());
+            return 0xFF;
+        }
+    }
     sd_error(fd == 0xFD ? "SD: SETNAME" : fd == 0xFE ? "SD: FILE MISSING" : "SD: OPEN FAILED",
              hyppo_geterror());
     return 0xFF;
@@ -327,7 +359,7 @@ void sd_save(void)
     while ((n = hyppo_readfile()) != 0) size += n;
     close(fd);
     if (size == 0) {
-        set_msg("SD: FILE IS 0 BYTES, MAKE IT 64KB");
+        set_msg("SD: FILE IS 0 BYTES");
         return;
     }
     if (size < L) {

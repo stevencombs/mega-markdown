@@ -39,7 +39,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
 NO_MARK = 0xFFFFFFFF
-VER = "1.05"  # v1.05 build (the v1.03 checks still apply)
+VER = "0.7 Beta"  # v0.7 Beta build (the v1.03 checks still apply)
 results = []
 
 
@@ -182,7 +182,7 @@ x.key("Escape"); settle(1.0)
 check("4. ESC closes the file window", find_row("FLOPPY (UNIT 8)") < 0)
 check("4. store image fits bank 1 below the file list ($12000-$%05X < $18000)" % (0x12000 + sym["__store_len"] - 1),
       sym["__store_len"] <= 0x6000, hex(sym["__store_len"]))
-check("4. hi code ends below the overlay window", sym["__hi_end"] <= 0xB800, hex(sym["__hi_end"]))
+check("4. hi code ends below the overlay window", sym["__hi_end"] <= 0xB9D0, hex(sym["__hi_end"]))
 
 # ------------------------------------------------------------------ 1. SHIFT + cursor selection
 T = "alpha beta gamma\ndelta epsilon\nzeta"

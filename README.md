@@ -1,8 +1,10 @@
-# MEGA#Markdown v1.05
+# MEGA#Markdown v0.7 Beta
 
 **MEGA#Markdown** is a native long-form Markdown editor for the MEGA65, published by retroCombs Media, LLC. Write in 40 or 80 columns with soft word wrap, drop-down menus, a 1351 mouse, live counts, a styled Preview, four themes, autosave with crash recovery, and a file browser for both the floppy (D81) and the SD card. It all comes in **one single `.prg`**, so it fits in a MEGA65 Freezer slot.
 
-## New in v1.05
+**Beta.** MEGA#Markdown v0.7 is a Beta, not yet a stable 1.0. Bug reports are welcome at [https://github.com/stevencombs/mega-markdown](https://github.com/stevencombs/mega-markdown).
+
+## New in v0.7 Beta
 
 - **Graceful exit to BASIC `READY.`** ESC, CTRL+Q, RUN/STOP, MEGA+Q and File > Quit restore the MEGA65 screen, charset and KERNAL state and return to the BASIC 65 `READY.` prompt. MEGA+Q and File > Quit always ask first: unsaved text gets Save / Discard / Cancel, and a clean document asks `QUIT MEGA#MARKDOWN? ARE YOU SURE? [Y]ES [N]O`. Only Yes leaves; Escape, RUN/STOP, N or Cancel stays in the editor. Quitting still marks the crash-recovery copy clean.
 

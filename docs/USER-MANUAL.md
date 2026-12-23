@@ -1,12 +1,14 @@
-# MEGA#Markdown v1.05: User's Manual
+# MEGA#Markdown v0.7 Beta: User's Manual
 
 ```
-    **** MEGA#MARKDOWN V1.05 ****
+    **** MEGA#MARKDOWN V0.7 BETA ****
  PUBLISHED BY RETROCOMBS MEDIA, LLC
   64K WORDS OF IDEAS FREE. READY.
 ```
 
 Welcome, writer! You now own a word processor for the MEGA65 that writes Markdown, the plain-text format the whole web reads. Your text stays as simple characters (`#` for a heading, `*` for a list), so it opens anywhere: on a Mac, on GitHub, or in a blog. This manual shows you every key, menu and setting. Grab a coffee and settle in front of that keyboard.
+
+**Beta.** MEGA#Markdown v0.7 is a Beta, not yet a stable 1.0. Bug reports are welcome at https://github.com/stevencombs/mega-markdown.
 
 Published by retroCombs Media, LLC. Copyright (C) 2027 retroCombs Media, LLC. MIT License.
 
@@ -38,7 +40,7 @@ The **loading screen** appears: the MEGA65 rainbow stripes in red, orange, yello
  # My first note                                                <- your text
  * shopping                                                       (rows 1-23)
  * more shopping_
- MEGA#Markdown 1.05 NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
+ MEGA#Markdown 0.7 Beta NOTES.MD* Ln 3 Col 16 5 words 40 chars AS 26-NOV-2026 09:15
 ```
 
 The last line is the **status bar**: the file name (a `*` means unsaved changes), line and column, word and character counts, the autosave indicator (`AS`, with the time of the last autosave), and the date and clock from the MEGA65's real-time clock. You can switch each item off in Preferences.
@@ -177,8 +179,8 @@ Choose **Prefs > Preferences...** (or press **P** in the preview). Preferences o
 ### 6.1 Open, Save, Save as, New
 
 - **File > Open...**: press F for the floppy or S for the SD card. The floppy can be a mounted `.d81` or a physical 3.5" disk in drive 8. The file list opens in a framed window over your text (like Preferences), with the drive and the `[.md only: On/Off]` setting at the top, `.md` files highlighted, and `[OPEN]` / `[CANCEL]` at the bottom. Your text stays visible around it, and it comes back as it was when you press ESC or pick a file. Choose one with UP/DOWN and RETURN, or with the mouse: move onto a row to highlight it, click once to select it, and click the selected row again to open it. Click `[OPEN]` or `[CANCEL]`, or `<` / `>` to change page when the list is longer than the window. Press **M** to show only `.md` files (the header shows `[.md only: On]`); press M again for all files. The setting stays until you quit.
-- **File > Save**: saves to the file and drive you last used.
-- **File > Save as...**: pick a drive, then a file to overwrite. On the floppy, press **N** to type a new name.
+- **File > Save**: saves to the file and drive you last used. A new `UNTITLED.MD` asks for Save as first, so you choose the drive and the name.
+- **File > Save as...**: pick a drive. The window shows a **NAME** field, prefilled with the current name. Type to edit it, or move through the list to copy a name into the field. **[SAVE]** writes that name. On the SD card, Save as overwrites an existing file when the card cannot create a new one, and a failed save shows the exact error.
 - **File > New**: starts an empty `UNTITLED.MD`.
 - Shortcuts that skip the file window: CTRL+D / CTRL+L (floppy save/load) and CTRL+B / CTRL+R (SD save/load).
 

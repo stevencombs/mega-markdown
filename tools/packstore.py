@@ -89,7 +89,7 @@ def main():
            ".fontd": 0xB800, ".ovm": sym["__ovm_lma"]}
     base, store, end = 0x2001 - 2, 0xB800, sym["__store_end"]
     at = sym["__hi_end"]  # v1.03: the compressed store goes straight after the hi code
-    assert sym["__hi_end"] <= 0xB800, "hi code past $B7FF"
+    assert sym["__hi_end"] <= 0xB9D0, "hi code past $B9CF"
     assert end - store <= 0x6000, "store image past bank 1 $17FFF (FLIST at $18000)"
     data = bytearray(open(prg, "rb").read())
     img = bytearray(end - store)

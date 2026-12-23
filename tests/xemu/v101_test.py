@@ -35,7 +35,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-VER = "1.05"  # v1.05 build (the v1.01/v1.02 checks still apply)
+VER = "0.7 Beta"  # v0.7 Beta build (the v1.01/v1.02 checks still apply)
 P_THEME, P_PTHEME, P_SOUND, P_LNUM = 1, 2, 6, 14
 results = []
 

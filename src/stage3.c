@@ -34,7 +34,7 @@ void ovl_load(uint8_t id)
     static char *const off[4] = {__ovp_off, __ovu_off, __ovx_off, __ovm_off};
     static char *const size[4] = {__ovp_size, __ovu_size, __ovx_size, __ovm_size};
     if (id == ovl_cur) return;
-    lcopy(STORE_OFF(off[id]), STORE_VMA, (uint16_t)size[id]);
+    lcopy(STORE_OFF(off[id]), OV_VMA, (uint16_t)size[id]);
     ovl_cur = id;
 }
 
@@ -85,18 +85,28 @@ __attribute__((noinline)) void ctrl_move(uint8_t k, uint8_t back)
 }
 
 
+static uint8_t finish_save_prompt(uint8_t r)
+{
+    if (r != 2) return r;
+    /* New / unnamed document: Save has to ask for the drive and name. */
+    ovl_load(OV_X);
+    if (!files_ov(1)) return 0;
+    save_document();
+    return !dirty;
+}
+
 uint8_t ask_unsaved(void)
 {
     if (!dirty) return 1;
     ovl_load(OV_UI);
-    return unsaved_ov();
+    return finish_save_prompt(unsaved_ov());
 }
 
 /* MEGA+Q / File > Quit: always confirm. 1 = leave, 0 = stay. */
 uint8_t ask_quit_confirm(void)
 {
     ovl_load(OV_UI);
-    return quit_confirm_ov();
+    return finish_save_prompt(quit_confirm_ov());
 }
 
 /* ---- SID (SID 1 at $D400, MEGA65 User's Guide SID appendix) --------------- */

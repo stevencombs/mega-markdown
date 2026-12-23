@@ -1,5 +1,21 @@
 ; Small assembly helpers for MEGA#Markdown (llvm-mos, 45GS02).
 
+; Capture BASIC zero page $02-$8F before llvm-mos or the editor touch it.
+; save-basic.o keeps its own copy as a local symbol, so the exit path
+; restores this copy before IOINIT / RESTOR / CINT.
+.section .init.004,"ax",@progbits
+	ldx #0
+zp_boot:
+	lda $02,x
+	sta basic_zp,x
+	inx
+	cpx #$8E
+	bne zp_boot
+
+.section .bss.basic_zp,"aw",@nobits
+basic_zp:
+	.zero 142
+
 ; uint16_t hyppo_writefile(void)
 ; Hyppo DOS trap $1C (writefile, dos.asm in mega65-core): writes the 512-byte
 ; SD sector buffer ($FFD6E00) over the current sector of the open file and
@@ -33,6 +49,21 @@ hyppo_geterror:
 	lda #$38
 	sta $D640
 	clv
+	rts
+
+; uint8_t hyppo_mkfile(void)
+; Hyppo trap $1E (mkfile): create the file named by the last setname.
+; Returns 0 on success, or the Hyppo error in A on failure ($8D = exists).
+.global hyppo_mkfile
+.section .text.hyppo_mkfile,"ax",@progbits
+hyppo_mkfile:
+	lda #$1E
+	sta $D640
+	clv
+	bcc hm_fail
+	lda #0
+	rts
+hm_fail:
 	rts
 
 ; uint8_t sd_open(const char *name)
@@ -110,6 +141,10 @@ hr_fail:
 .section .text.kernal_enter,"ax",@progbits
 kernal_enter:
 	sei
+	; A previous Hyppo or MAP call can leave the 45GS02 MAP set, so the
+	; 16-bit stores below miss $01 / $D030 and CBDOS runs with the wrong
+	; bank. Clear MAP first, then map the KERNAL.
+	jsr map_clear
 	lda $01
 	sta saved_01
 	lda $D030
@@ -118,6 +153,9 @@ kernal_enter:
 	sta $01
 	lda #$64
 	sta $D030
+	lda #$64
+	ldx #$30
+	jsr vic_write
 	rts
 
 .global kernal_leave
@@ -319,11 +357,23 @@ saved_vic:
 basic_leave:
 	sei
 	cld
+	; CINT on ROM 920413 uses BASIC zero page. llvm-mos has been using
+	; $02-$8F, so put the boot copy back before IOINIT / RESTOR / CINT.
+	ldx #0
+bl_zp:
+	lda basic_zp,x
+	sta $02,x
+	inx
+	cpx #$8E
+	bne bl_zp
 	jsr bl_prepare
 	lda #$37
 	sta $01
 	lda #$64
 	sta $D030
+	lda #$64
+	ldx #$30
+	jsr vic_write
 	jsr $FF84
 	jsr $FF8A
 	jsr $FF81
@@ -331,11 +381,53 @@ basic_leave:
 	lda #$3F
 	sta $01            ; I/O visible for the restore writes
 	jsr bl_restore
+	; CINT can return with CHARPTR restored and $0800 still holding the
+	; editor text. Clear the visible screen so BASIC READY. is readable.
+	jsr bl_cls
 	lda #$3F
 	sta $01
 	lda #$64
 	sta $D030
+	lda #$64
+	ldx #$30
+	jsr vic_write
 	rts
+
+.section .text.bl_cls,"ax",@progbits
+bl_cls:
+	lda #<$0800
+	sta $52
+	lda #>$0800
+	sta $53
+	ldx #8
+	lda #$20
+	jsr bl_fill
+	lda #<$D800
+	sta $52
+	lda #>$D800
+	sta $53
+	ldx #8
+	lda #$0E
+	; fall through
+bl_fill:
+	sta cls_val
+	stx cls_pages
+	ldy #0
+bl_f1:
+	lda cls_val
+	sta ($52),y
+	iny
+	bne bl_f1
+	inc $53
+	dec cls_pages
+	bne bl_f1
+	rts
+
+.section .bss.bl_cls,"aw",@nobits
+cls_val:
+	.byte 0
+cls_pages:
+	.byte 0
 
 .section .text.bl_prepare,"ax",@progbits
 bl_prepare:

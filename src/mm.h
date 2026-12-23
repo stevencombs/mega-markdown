@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.05"
+#define MM_VERSION "0.7 Beta"
 /* v1.03 (Tier 1): screen row offsets, row_off[y] = y * cols, filled by
  * set_mode(), so no row address needs a software multiply. */
 extern uint16_t row_off[25];
@@ -122,6 +122,7 @@ void store_unpack(void);  /* sys.s: unpack the ZX0 store into bank 1 (v1.04) */
  * store image may run past $FFFF (v1.03: four overlays), so the overlays
  * are found by their offset in it (__ov?_off, ld/link.ld). */
 #define STORE_VMA  0xB800U
+#define OV_VMA     0xB9D0U    /* overlay run address; $B800-$B9CF is resident hi code */
 #define STORE_BANK 0x12000UL
 #define STORE_PHYS(sym) (STORE_BANK + ((uint16_t)(sym) - STORE_VMA))
 #define STORE_OFF(off) (STORE_BANK + (uint16_t)(off))
@@ -187,6 +188,7 @@ uint8_t recover_ov(void);
 extern const uint8_t font_data[1024];
 uint16_t hyppo_writefile(void);
 uint8_t hyppo_geterror(void);
+uint8_t hyppo_mkfile(void);
 uint8_t sd_open(const char *name);
 uint16_t hyppo_readfile(void);
 void kernal_setbnk00(void);
@@ -266,6 +268,7 @@ void flush_keys(void);
 /* ---- io.c -------------------------------------------------------------- */
 void floppy_save(void);
 void floppy_load(void);
+void save_document(void);        /* Save, or Save As when no drive is chosen yet */
 void sd_save(void);
 void sd_load(void);
 void after_load(void);           /* editor.c: reset view/undo after a load */

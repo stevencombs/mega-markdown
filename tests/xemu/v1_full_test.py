@@ -24,7 +24,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
     if len(f) == 3:
         sym[f[2]] = int(f[0], 16)
 BUF, BUFSZ = 0x40000, 0x14000
-TITLE = "MEGA#Markdown v1.05"
+TITLE = "MEGA#Markdown v0.7 Beta"
 results = []
 P_THEME, P_PTHEME, P_CRLF, P_AS, P_ASMIN, P_SOUND, P_SPLASH = 1, 2, 3, 4, 5, 6, 7
 P_DATE, P_CLOCK, P_COUNTS, P_POS, P_FILE, P_ASI, P_LNUM = 8, 9, 10, 11, 12, 13, 14

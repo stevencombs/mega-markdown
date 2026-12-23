@@ -91,6 +91,7 @@ void set_mode(uint8_t c)
     POKE(0xD06A, (uint8_t)((FONT_ADDR >> 16) & 0xFF));
     POKE(0xD020, COL_BG);
     POKE(0xD021, COL_BG);
+    editor_vic_fix(); /* full 28-bit CHARPTR $D068-$D06B, including the high byte */
     lfill(COLRAM, COL_MENU, c);
     lfill(COLRAM + c, COL_TEXT, (size_t)c * TEXT_ROWS);
     lfill(COLRAM + row_off[STATUS_ROW], COL_STATUS, c);

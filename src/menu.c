@@ -54,7 +54,10 @@ uint8_t mouse_poll(void)
     }
     POKE(0xDC00, 0xFF);
     b = (uint8_t)((PEEK(0xDC01) & PEEK(0xDC00)) & 0x10);
-    if (!b && btn_last && mouse_on) click = 1;
+    /* Keyboard scanning shares $DC00/$DC01 with the joystick fire line.
+     * A key such as ESC can look like a mouse click, so ignore the button
+     * while the hardware key queue holds a key. */
+    if (!b && btn_last && mouse_on && !PEEK(0xD610)) click = 1;
     btn_last = b;
     return click;
 }

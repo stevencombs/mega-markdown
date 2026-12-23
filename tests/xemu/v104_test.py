@@ -46,7 +46,7 @@ for l in subprocess.run([NM, ELF], capture_output=True, text=True).stdout.splitl
 BUF, BUFSZ = 0x40000, 0x14000
 END = 0xFFFFFFFF
 NO_MARK = 0xFFFFFFFF
-VER = "1.05"
+VER = "0.7 Beta"
 P_LNUM = 14
 results = []
 
