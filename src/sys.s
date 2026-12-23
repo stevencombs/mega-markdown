@@ -180,18 +180,76 @@ irq_on:
 	cli
 	rts
 
-; 28-bit VIC-IV access. 16-bit $D0xx reads and writes miss the real
-; registers when MAP is set or I/O is not visible, which real MEGA65
-; hardware does more strictly than Xemu. $0FFD3xxx always reaches them.
+; 28-bit VIC-IV access at $0FFD3000+reg. 16-bit $D0xx misses the real
+; registers when MAP is set or I/O is not visible. The 32-bit [zp],Z
+; load ignores MAP and $01, so startup can read VIC-IV without changing
+; banking. The pointer sits at $52-$55, past llvm-mos ZP ($02-$51), and
+; those four bytes plus Z are restored before return. Z is 0 again, which
+; llvm-mos and BASIC 65 both require.
 ; vic_read: X = register low byte ($00-$7F), value returned in A.
 ; vic_write: X = register low byte, A = value.
+.section .bss.vic_ptr,"aw",@nobits
+vic_ptr_save:
+	.byte 0, 0, 0, 0
+vic_a_save:
+	.byte 0
+vic_x_save:
+	.byte 0
+
 .section .text.vic_rw,"ax",@progbits
-; X = VIC register offset. Caller must have I/O visible and MAP clear.
+vic_open:
+	lda $52
+	sta vic_ptr_save
+	lda $53
+	sta vic_ptr_save+1
+	lda $54
+	sta vic_ptr_save+2
+	lda $55
+	sta vic_ptr_save+3
+	lda #$00
+	sta $52
+	lda #$30
+	sta $53
+	lda #$FD
+	sta $54
+	lda #$0F
+	sta $55
+	rts
+vic_close:
+	lda vic_ptr_save
+	sta $52
+	lda vic_ptr_save+1
+	sta $53
+	lda vic_ptr_save+2
+	sta $54
+	lda vic_ptr_save+3
+	sta $55
+	ldz #0
+	rts
 vic_read:
-	lda $D000,x
+	stx vic_x_save
+	jsr vic_open
+	ldx vic_x_save
+	txa
+	taz
+	lda [$52],z
+	sta vic_a_save
+	jsr vic_close
+	lda vic_a_save
+	ldx vic_x_save
 	rts
 vic_write:
-	sta $D000,x
+	sta vic_a_save
+	stx vic_x_save
+	jsr vic_open
+	ldx vic_x_save
+	txa
+	taz
+	lda vic_a_save
+	sta [$52],z
+	jsr vic_close
+	lda vic_a_save
+	ldx vic_x_save
 	rts
 
 .global map_clear
@@ -211,27 +269,16 @@ map_clear:
 	rts
 
 ; void boot_save(void)
-; Capture the BASIC VIC-IV state through the 28-bit I/O window before the
-; editor replaces it. CHARPTR is four bytes: on real hardware the BASIC
-; charset lives in WOM at $FF7E000, and CINT recomputes the pointer, so
-; the saved bytes are written back after CINT.
+; Capture the BASIC VIC-IV state before the editor replaces it. Reads go
+; through $0FFD3xxx, so startup leaves MAP, $01 and the VIC-IV knock alone.
+; CHARPTR is four bytes: on real hardware the BASIC charset lives in WOM
+; at $FF7E000, and CINT recomputes the pointer, so the saved bytes are
+; written back after CINT.
 .global boot_save
-; Low memory: BASIC 65 leaves MAP set, and clearing MAP from $A000 can
-; hide the code that is currently running on real hardware.
 .section .text.boot_save,"ax",@progbits
 boot_save:
 	lda $00
 	sta saved_00
-	jsr map_clear
-	lda $01
-	ora #$04
-	sta $01            ; I/O visible
-	lda #$47
-	ldx #$2F
-	jsr vic_write
-	lda #$53
-	ldx #$2F
-	jsr vic_write
 	ldx #0
 bs_save:
 	stx vic_idx
@@ -249,7 +296,7 @@ bs_save:
 vic_regs:
 	.byte $11,$16,$18,$20,$21,$31,$4C,$4D,$54,$58,$59,$5D,$5E
 	.byte $60,$61,$62,$63,$64,$65,$68,$69,$6A,$6B,$6C,$6D,$6E
-NVIC = 27
+NVIC = 26
 
 .section .bss.boot_saved,"aw",@nobits
 vic_save:
@@ -259,7 +306,7 @@ vic_idx:
 saved_00:
 	.byte 0
 saved_vic:
-	.byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	.byte 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 
 ; void basic_leave(void)
 ; Return the machine to the BASIC 65 state saved at boot. CINT alone does

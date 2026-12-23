@@ -2,10 +2,11 @@
 """Make a D81 disk image holding the program (needs: pip install d64).
 
 usage: mkd81.py program.prg out.d81
-The disk holds AUTOBOOT.C65 first, then MEGA-MARKDOWN. AUTOBOOT.C65 is a
-tokenized BASIC 65 program, `10 RUN "MEGA-MARKDOWN"`, so a MEGA65 that
-boots with this image mounted starts the editor. Manual DLOAD + RUN still
-works.
+The disk holds MEGA-MARKDOWN first, then AUTOBOOT.C65. BOOT finds
+AUTOBOOT.C65 by name, and putting MEGA-MARKDOWN first keeps LOAD "*",8
+loading the editor. AUTOBOOT.C65 is a tokenized BASIC 65 program,
+`10 RUN "MEGA-MARKDOWN"`, so a MEGA65 that boots with this image mounted
+starts the editor. Manual DLOAD + RUN still works.
 """
 import os, sys
 from pathlib import Path
@@ -27,10 +28,10 @@ if os.path.exists(out):
     os.remove(out)
 DiskImage.create('d81', out, b'MEGA#MARKDOWN', b'RC')
 with DiskImage(out, mode='w') as img:
-    with img.path(b'AUTOBOOT.C65').open('w', ftype='prg') as f:
-        f.write(AUTOBOOT)
     with img.path(b'MEGA-MARKDOWN').open('w', ftype='prg') as f:
         f.write(open(prg, 'rb').read())
+    with img.path(b'AUTOBOOT.C65').open('w', ftype='prg') as f:
+        f.write(AUTOBOOT)
 with DiskImage(out) as img:
     for line in img.directory():
         print(line)

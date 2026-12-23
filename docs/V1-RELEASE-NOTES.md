@@ -11,8 +11,8 @@ v1.05 keeps the v1.04 editor and changes how it quits. ESC, CTRL+Q, RUN/STOP, ME
 - **Hardware exit and floppy I/O.** VIC-IV registers are saved and restored through the 28-bit I/O window, including CHARPTR, SCRNPTR, COLPTR, LINESTEP and CHRCOUNT, so quitting returns to a normal BASIC 65 screen on a real MEGA65. After a floppy or SD call the editor restores those registers and redraws, including when the floppy is a mounted `.d81`.
 - **File menu.** File contains New, Open..., Save, Save as... and Quit. The separate floppy and SD save/load items are gone; Open and Save as choose the drive.
 - **File selector mouse.** The 1351 pointer stays live in the file list. Hover highlights a row, a click selects it, and a second click on that row opens it. `[OPEN]`, `[CANCEL]`, and page buttons work too.
-- **AUTOBOOT.C65.** `mega-markdown.d81` starts with `AUTOBOOT.C65`, a one-line BASIC program `10 RUN "MEGA-MARKDOWN"`.
-- **Startup on ROM 920413.** Clearing the 45GS02 MAP now leaves interrupts disabled. EOM turns IRQs back on, and with the KERNAL unmapped that interrupt returned straight to `READY.` on real hardware.
+- **AUTOBOOT.C65.** `mega-markdown.d81` holds `MEGA-MARKDOWN` first and `AUTOBOOT.C65` second. `AUTOBOOT.C65` is the one-line BASIC program `10 RUN "MEGA-MARKDOWN"`. `BOOT` finds it by name, and `LOAD "*",8` still loads the editor.
+- **Startup on ROM 920413.** `boot_save` reads the BASIC VIC-IV registers through `$0FFD3xxx` and leaves MAP, `$01` and the VIC-IV knock unchanged, matching the build that already ran on real hardware.
 - **Preview ESC.** Leaving Preview restores the editor VIC-IV pointers, colours and screen, and drops a leftover ESC so it cannot be read as Quit.
 
 - **Version strings:** `1.05` on the loading screen, status bar, About and Help.
