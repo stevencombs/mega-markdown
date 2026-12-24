@@ -40,11 +40,13 @@ INC="-I $TC/mega65-libc-install/include"
 "$CC" -Oz -fno-lto -fnonreentrant -Wall -Wextra $INC -c -o build/preview.o src/preview.c
 "$CC" -Oz -fno-lto -fnonreentrant -Wall -Wextra $INC -c -o build/ui.o src/ui.c
 "$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/files.o src/files.c
+"$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/d81.o src/d81.c
+"$CC" -Oz -fno-lto -Wall -Wextra $INC -c -o build/d81dir.o src/d81dir.c
 "$CC" -Oz -fno-lto -fnonreentrant -Wall -Wextra $INC -c -o build/format.o src/format.c
 "$CC" -Oz -fno-lto -fnonreentrant -Wall -Wextra $INC -c -o build/menus.o src/menus.c
 "$CC" -Oz -flto ${MM_CFLAGS:-} -Wl,--no-check-sections -Wall -Wextra -Wl,-Map,build/mega-markdown.map \
   -I "$TC/mega65-libc-install/include" \
-  -o build/mega-markdown.prg src/editor.c src/buffer.c src/undo.c src/video.c src/io.c src/font.c src/menu.c src/stage3.c src/sys.s build/preview.o build/ui.o build/files.o build/format.o build/menus.o \
+  -o build/mega-markdown.prg src/editor.c src/buffer.c src/undo.c src/video.c src/io.c src/font.c src/menu.c src/stage3.c src/sys.s build/preview.o build/ui.o build/files.o build/d81.o build/d81dir.o build/format.o build/menus.o \
   "$TC/llvm-mos/mos-platform/commodore/lib/save-basic.o" \
   -T "$PWD/ld/link.ld" -L "$TC/llvm-mos/mos-platform/mega65/lib" -L "$TC/mega65-libc-install/lib" -lmega65libc
 python3 tools/packstore.py build/mega-markdown.prg.elf build/mega-markdown.prg \

@@ -31,7 +31,7 @@ MEMORY {
      * Guide memory map) into bank-0 RAM, also under I/O and the KERNAL.
      * main() copies the store to bank 1 ($12000+, BASIC arrays/strings,
      * unused while we run) before anything runs in the window. */
-    store (r) : ORIGIN = 0xb800, LENGTH = 0x6000
+    store (r) : ORIGIN = 0xb800, LENGTH = 0x7000
     /* Variables: $1600-$1FFF, which the MEGA65 User's Guide (memory
      * chapter) lists as free for programs ($1600-$1EFF always; $1F00-$1FFF
      * when the BASIC bitmap graphics system is not used). */
@@ -63,9 +63,11 @@ SECTIONS {
     .fontd 0xb800 : AT(0xb800) { *(.store.font) } >store
     .ovp 0xb9d0 : AT(LOADADDR(.fontd) + SIZEOF(.fontd)) { *preview.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     .ovu 0xb9d0 : AT(LOADADDR(.ovp) + SIZEOF(.ovp)) { *ui.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
-    .ovx 0xb9d0 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    .ovx 0xb9d0 : AT(LOADADDR(.ovu) + SIZEOF(.ovu)) { *files.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *d81dir.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     /* v1.03: drop-down menus + Format + MEGA+cursor jumps (menus.o, format.o) */
     .ovm 0xb9d0 : AT(LOADADDR(.ovx) + SIZEOF(.ovx)) { *menus.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) *format.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
+    /* F011 D81 load/save, used when KERNAL device 8 is not present. */
+    .ovd 0xb9d0 : AT(LOADADDR(.ovm) + SIZEOF(.ovm)) { *d81.o(.text .text.* .rodata .rodata.* .hitext .hitext.*) } >ovw
     /* v1.04 (M2): static call frames of the -fnonreentrant overlay objects.
      * Only one overlay runs at a time and none of them keeps anything in its
      * frames between calls, so they share $1F00-$1FFF (free for programs
@@ -85,20 +87,24 @@ __ovx_lma = LOADADDR(.ovx);
 __ovx_size = SIZEOF(.ovx);
 __ovm_lma = LOADADDR(.ovm);
 __ovm_size = SIZEOF(.ovm);
+__ovd_lma = LOADADDR(.ovd);
+__ovd_size = SIZEOF(.ovd);
 __ovp_off = __ovp_lma - 0xb800;
 __ovu_off = __ovu_lma - 0xb800;
 __ovx_off = __ovx_lma - 0xb800;
 __ovm_off = __ovm_lma - 0xb800;
-__store_end = LOADADDR(.ovm) + SIZEOF(.ovm);
+__ovd_off = __ovd_lma - 0xb800;
+__store_end = LOADADDR(.ovd) + SIZEOF(.ovd);
 __store_len = __store_end - 0xb800;
 ASSERT(SIZEOF(.ovp) <= 0x1630, "preview overlay larger than the window")
 ASSERT(SIZEOF(.ovu) <= 0x1630, "ui overlay larger than the window")
 ASSERT(SIZEOF(.ovx) <= 0x1630, "ovx overlay larger than the window")
 ASSERT(SIZEOF(.hitext) <= 0x19d0, "hi code past $B9CF")
 ASSERT(SIZEOF(.ovm) <= 0x1630, "menu overlay larger than the window")
+ASSERT(SIZEOF(.ovd) <= 0x1630, "d81 overlay larger than the window")
 ASSERT(SIZEOF(.ovpf) <= 0x100 && SIZEOF(.ovuf) <= 0x100 && SIZEOF(.ovmf) <= 0x100, "overlay frames past $1FFF")
 ASSERT(ADDR(.noinit) + SIZEOF(.noinit) <= 0x1e00, "variables past $1DFF (Hyppo page at $1E00)")
-ASSERT(__store_len <= 0x6000, "store image past bank 1 $17FFF (FLIST is at $18000)")
+ASSERT(__store_len <= 0x7000, "store image past bank 1 $18FFF (FLIST is at $19000)")
 
 INPUT(unmap-basic.o)
 

@@ -86,11 +86,11 @@ def main():
     nm = subprocess.run([objcopy.replace("objcopy", "nm"), elf], capture_output=True, text=True).stdout
     sym = {l.split()[2]: int(l.split()[0], 16) for l in nm.splitlines() if len(l.split()) == 3}
     lma = {".ovp": sym["__ovp_lma"], ".ovu": sym["__ovu_lma"], ".ovx": sym["__ovx_lma"],
-           ".fontd": 0xB800, ".ovm": sym["__ovm_lma"]}
+           ".fontd": 0xB800, ".ovm": sym["__ovm_lma"], ".ovd": sym["__ovd_lma"]}
     base, store, end = 0x2001 - 2, 0xB800, sym["__store_end"]
     at = sym["__hi_end"]  # v1.03: the compressed store goes straight after the hi code
     assert sym["__hi_end"] <= 0xB9D0, "hi code past $B9CF"
-    assert end - store <= 0x6000, "store image past bank 1 $17FFF (FLIST at $18000)"
+    assert end - store <= 0x7000, "store image past bank 1 $18FFF (FLIST at $19000)"
     data = bytearray(open(prg, "rb").read())
     img = bytearray(end - store)
     firsts = []

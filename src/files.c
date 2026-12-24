@@ -29,7 +29,7 @@ static uint8_t sd_list(void)
     if (fd == 0xFF) return 0xFF;
     while (n < 128 && sd_readdir(fd)) {
         l = PEEK(HYPPO_PAGE + 64);
-        a = PEEK(HYPPO_PAGE + 85);
+        a = PEEK(HYPPO_PAGE + 86); /* Hyppo attribute byte, dirent offset $56 */
         if (l == 0 || l > 16 || (a & 0x1A) || PEEK(HYPPO_PAGE) == '.') continue;
         memcpy(rec, (const void *)HYPPO_PAGE, l);
         rec[l] = 0;
@@ -79,6 +79,14 @@ uint8_t files_ov(uint8_t save_as)
     else return 0;
     status_line(" READING DIRECTORY...");
     all = dev == 8 ? floppy_dir() : sd_list();
+    /* OpenROM in Xemu mounts the D81 on the F011 but KERNAL device 8
+     * reports device not present. Read that image directly. A failed
+     * KERNAL attempt leaves DIR FAILED / NO DRIVE 8 in msg; clear that
+     * when the F011 listing succeeds so Esc does not look like a failure. */
+    if (dev == 8 && all == 0xFF) {
+        all = d81_dir();
+        if (all != 0xFF) msg[0] = 0;
+    }
     if (all == 0xFF) {
         if (!msg[0]) set_msg(dev == 8 ? "DISK: NO DRIVE 8" : "SD: NO DIRECTORY");
         return fw_close(0);
@@ -116,11 +124,11 @@ uint8_t files_ov(uint8_t save_as)
             p = put_str(p, newname);
             put_str(p, "_")[0] = 0;
             fw_row(FW_Y + FW_H - 3, head, COL_HEAD);
-            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[SAVE] [CANCEL]  type a name  < > page"
-                                               : "[SAVE] [CANCEL] <>", COL_HEAD);
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[SAVE] [CANCEL]  type name"
+                                               : "[SAVE] [CANCEL]", COL_HEAD);
         } else
-            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  M .md only  < > page"
-                                               : "[OPEN] [CANCEL] M <>", COL_HEAD);
+            fw_row(FW_Y + FW_H - 2, cols == 80 ? "[OPEN] [CANCEL]  M .md"
+                                               : "[OPEN] [CANCEL] M", COL_HEAD);
         k = 0;
         click = 0;
         for (;;) {

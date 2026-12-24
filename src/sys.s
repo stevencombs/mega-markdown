@@ -391,6 +391,29 @@ bl_zp:
 	lda #$64
 	ldx #$30
 	jsr vic_write
+	; BASIC's screen is not always $0800. With KERNAL mapped and the
+	; restored pointers live, CHR$(147) clears the screen BASIC shows.
+	lda #$93
+	jsr $FFD2
+	; CINT/CHROUT can leave CHARPTR off the BASIC charset. Write the
+	; four bytes saved at boot back through the 28-bit I/O window.
+	ldx #19
+bl_chr:
+	stx vic_idx
+	lda saved_vic,x
+	pha
+	lda vic_regs,x
+	tax
+	pla
+	jsr vic_write
+	ldx vic_idx
+	inx
+	cpx #23
+	bne bl_chr
+	; BASIC's READY loop scans the keyboard from the IRQ. map_clear and
+	; the restore path leave interrupts off, so a return with SEI shows a
+	; blank screen and ignores keys. Leave IRQs on for BASIC.
+	cli
 	rts
 
 .section .text.bl_cls,"ax",@progbits

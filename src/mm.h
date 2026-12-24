@@ -130,11 +130,12 @@ void store_unpack(void);  /* sys.s: unpack the ZX0 store into bank 1 (v1.04) */
 #define OV_UI      1
 #define OV_X       2   /* file browser */
 #define OV_M       3   /* v1.03: drop-down menus, Format, MEGA+cursor jumps */
+#define OV_D       4   /* F011 D81 load/save */
 uint8_t menu_ov(uint8_t m, uint8_t by_mouse);
 extern uint8_t mark_mode;   /* v1.03: 1 = selection from Mark (MEGA+K): cursor keys extend it */
 void ovl_load(uint8_t id);
 #define HYPPO_PAGE 0x1E00U    /* page for Hyppo setname / readdir (bottom 32 KB) */
-#define FLIST      0x18000UL   /* file browser list: 128 x 32 bytes, bank 1 (v1.03: was $17000) */
+#define FLIST      0x19000UL   /* file browser list: 128 x 32 bytes, bank 1 */
 #define RECOVER_HDR 0x8000000UL /* Attic RAM: crash-recovery header */
 #define RECOVER_TXT 0x8000100UL /* Attic RAM: crash-recovery text copy */
 
@@ -159,6 +160,12 @@ uint8_t rtc_bcd(uint8_t reg);   /* reg 0 sec .. 5 year (BCD) */
 void autosave_tick(void);
 void recover_mark_clean(void);
 uint8_t floppy_dir(void);       /* io.c: names into FLIST, returns count */
+uint8_t d81_dir(void);         /* F011 fallback when KERNAL device 8 is absent */
+void d81_load(void);
+void d81_save(void);
+void buf_reset(void);
+uint8_t io_load_block(uint8_t *b, uint16_t n);
+void io_finish_load(void);
 void prefs_save(void);          /* io.c: MM.CFG on floppy */
 void prefs_load(void);
 uint8_t ask_unsaved(void);      /* ui: 1 = go ahead, 0 = cancel */

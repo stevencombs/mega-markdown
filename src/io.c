@@ -88,18 +88,33 @@ void floppy_save(void)
     uint32_t i, L = text_len();
     uint8_t c;
     kernal_enter();
-    if (!open_ch15()) { after_kernal(); return; }
+    if (!open_ch15()) {
+        after_kernal();
+        ovl_load(OV_D);
+        d81_save();
+        return;
+    }
     cbm_k_close(15);
     disk_cmd(fn("S0:", "")); /* scratch the old copy (error if none: fine) */
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
     cbm_k_setnam(fn("", ",S,W"));
-    if (cbm_k_open() == 0 && cbm_k_chkout(2) == 0) {
-        for (i = 0; i < L; i++) {
-            c = char_at(i);
-            if (c == '\n' && prefs.crlf) cbm_k_chrout('\r');
-            cbm_k_chrout(c);
-            if (cbm_k_readst() & 0x83) break; /* device gone / timeout */
+    {
+        uint8_t oerr = cbm_k_open();
+        if (oerr == 5) {
+            cbm_k_close(2);
+            after_kernal();
+            ovl_load(OV_D);
+            d81_save();
+            return;
+        }
+        if (oerr == 0 && cbm_k_chkout(2) == 0) {
+            for (i = 0; i < L; i++) {
+                c = char_at(i);
+                if (c == '\n' && prefs.crlf) cbm_k_chrout('\r');
+                cbm_k_chrout(c);
+                if (cbm_k_readst() & 0x83) break; /* device gone / timeout */
+            }
         }
     }
     cbm_k_clrch();
@@ -108,9 +123,9 @@ void floppy_save(void)
     if (status_ok()) {
         dirty = 0;
         cur_dev = 8;
-        set_msg("SAVED TO FLOPPY (UNIT 8)");
+        set_msg("SAVED TO FLOPPY");
     } else if (!msg[0]) {
-        set_msg("DISK: SAVE FAILED");
+        set_msg("DISK: SAVE FAIL");
     }
     after_kernal();
     if (!dirty) { recover_mark_clean(); sound(2); }
@@ -128,39 +143,39 @@ uint8_t floppy_dir(void)
     cbm_k_setnam("$");
     if (cbm_k_open() == 0 && cbm_k_chkin(2) == 0) {
         cbm_k_chrin(); cbm_k_chrin();            /* load address */
-        while (n < 128) {
-            uint8_t guard = 0, st;
-            if (cbm_k_readst() & 0xC3) break;
-            cbm_k_chrin();                        /* line link */
+    while (n < 128) {
+        uint8_t guard = 0, st;
+        if (cbm_k_readst() & 0xC3) break;
+        cbm_k_chrin();                        /* line link */
+        c = cbm_k_chrin();
+        st = cbm_k_readst();
+        if (st & 0xC3) break;                 /* EOF, timeout, or device gone */
+        cbm_k_chrin(); cbm_k_chrin();         /* block count */
+        q = 0; i = 0;
+        /* CBDOS can report EOF without a trailing 0. Stop on EOF, any
+         * error, a 0 byte, or a runaway line so a mounted .d81 cannot
+         * leave the editor stuck on READING DIRECTORY. */
+        while (guard < 80) {
             c = cbm_k_chrin();
             st = cbm_k_readst();
-            if (st & 0xC3) break;                 /* EOF, timeout, or device gone */
-            cbm_k_chrin(); cbm_k_chrin();         /* block count */
-            q = 0; i = 0;
-            /* CBDOS can report EOF without a trailing 0. Stop on EOF, any
-             * error, a 0 byte, or a runaway line so a mounted .d81 cannot
-             * leave the editor stuck on READING DIRECTORY. */
-            while (guard < 80) {
-                c = cbm_k_chrin();
-                st = cbm_k_readst();
-                guard++;
-                if (c == 0 || (st & 0x40)) break;
-                if (st & 0x83) break;
-                if (c == '"') q++;
-                else if (q == 1 && i < 16) fname[i++] = (char)c;
-            }
-            fname[i] = 0;
-            if (line++ && q == 2 && i) {          /* line 0 is the disk name */
-                lcopy((uint32_t)fname, FLIST + (uint16_t)n * 32, 17);
-                n++;
-            }
-            if (cbm_k_readst() & 0x43) break;
+            guard++;
+            if (c == 0 || (st & 0x40)) break;
+            if (st & 0x83) break;
+            if (c == '"') q++;
+            else if (q == 1 && i < 16) fname[i++] = (char)c;
         }
+        fname[i] = 0;
+        if (line++ && q == 2 && i) {          /* line 0 is the disk name */
+            lcopy((uint32_t)fname, FLIST + (uint16_t)n * 32, 17);
+            n++;
+        }
+        if (cbm_k_readst() & 0x43) break;
+    }
     } else {
         cbm_k_clrch();
         cbm_k_close(2);
         cbm_k_close(15);
-        set_msg("DISK: DIRECTORY FAILED");
+        set_msg("DISK: DIR FAILED");
         after_kernal();
         return 0xFF;
     }
@@ -222,7 +237,7 @@ static void reset_buffer(void)
 }
 
 /* Append a block of loaded bytes at the cursor (CR is dropped). */
-static uint8_t load_block(uint8_t *b, uint16_t n)
+uint8_t io_load_block(uint8_t *b, uint16_t n)
 {
     uint16_t i, m = 0;
     for (i = 0; i < n; i++)
@@ -233,7 +248,7 @@ static uint8_t load_block(uint8_t *b, uint16_t n)
     return 1;
 }
 
-static void finish_load(void)
+void io_finish_load(void)
 {
     /* Trim trailing padding spaces (see the SD save notes). */
     while (gs > 0) {
@@ -253,16 +268,29 @@ void floppy_load(void)
     uint16_t n = 0;
     uint8_t ok = 1;
     kernal_enter();
-    if (!open_ch15()) { after_kernal(); return; }
+    if (!open_ch15()) {
+        after_kernal();
+        ovl_load(OV_D);
+        d81_load();
+        return;
+    }
     kernal_setbnk00();
     cbm_k_setlfs(2, 8, 2);
     cbm_k_setnam(fn("", ",S,R"));
-    if (cbm_k_open()) {
-        cbm_k_close(2);
-        cbm_k_close(15);
-        set_msg("DISK: OPEN FAILED");
-        after_kernal();
-        return;
+    {
+        uint8_t oerr = cbm_k_open();
+        if (oerr) {
+            cbm_k_close(2);
+            cbm_k_close(15);
+            after_kernal();
+            if (oerr == 5) {
+                ovl_load(OV_D);
+                d81_load();
+                return;
+            }
+            set_msg("DISK: OPEN FAIL");
+            return;
+        }
     }
     read_status_ch15(); /* e.g. "62,FILE NOT FOUND": keep the text as is */
     if (!status_ok()) {
@@ -279,19 +307,19 @@ void floppy_load(void)
         if (st & 0xBF) break; /* error other than EOF */
         sector[n++] = c;
         if (n == sizeof(sector)) {
-            if (!load_block(sector, n)) { ok = 0; break; }
+            if (!io_load_block(sector, n)) { ok = 0; break; }
             n = 0;
         }
         if (st & 0x40) break; /* EOF */
     }
-    if (ok && n) ok = load_block(sector, n);
+    if (ok && n) ok = io_load_block(sector, n);
     cbm_k_clrch();
     cbm_k_close(2);
     cbm_k_close(15);
     after_kernal(); /* ROM out again before after_load (code at $A000+) */
-    finish_load();
+    io_finish_load();
     cur_dev = 8;
-    set_msg(ok ? "LOADED FROM FLOPPY" : "FILE TOO BIG, TRUNCATED");
+    set_msg(ok ? "LOADED FROM FLOPPY" : "FILE TOO BIG");
 }
 
 /* ---- SD card (Hyppo) ---------------------------------------------------
@@ -322,21 +350,13 @@ static uint8_t sd_open_notes(void)
     strcpy((char *)HYPPO_PAGE, cur_name);
     fd = sd_open((const char *)HYPPO_PAGE);
     if (fd < 0xFD) return fd;
-    /* Hyppo mkfile ($1E) can create a missing file on newer cores. If the
-     * trap is absent or fails, keep the exact error: never pretend a save
-     * succeeded. */
+    /* Hyppo mkfile is not implemented on this ROM, and calling trap $1E
+     * crashes. SD Save As can only overwrite a file that already exists. */
     if (fd == 0xFE) {
-        uint8_t err = hyppo_mkfile();
-        if (err == 0 || err == 0x8D) {
-            fd = sd_open((const char *)HYPPO_PAGE);
-            if (fd < 0xFD) return fd;
-        } else {
-            sd_error("SD: CANNOT CREATE", err ? err : hyppo_geterror());
-            return 0xFF;
-        }
+        set_msg("SD: OVERWRITE EXISTING FILE ONLY");
+        return 0xFF;
     }
-    sd_error(fd == 0xFD ? "SD: SETNAME" : fd == 0xFE ? "SD: FILE MISSING" : "SD: OPEN FAILED",
-             hyppo_geterror());
+    sd_error(fd == 0xFD ? "SD: SETNAME" : "SD: OPEN FAILED", hyppo_geterror());
     return 0xFF;
 }
 
@@ -359,7 +379,7 @@ void sd_save(void)
     while ((n = hyppo_readfile()) != 0) size += n;
     close(fd);
     if (size == 0) {
-        set_msg("SD: FILE IS 0 BYTES");
+        set_msg("SD: FILE 0 BYTES");
         return;
     }
     if (size < L) {
@@ -419,17 +439,17 @@ void sd_load(void)
         POKE(0xD689, PEEK(0xD689) | 0x80); /* SD buffer, not the floppy buffer */
         lcopy(0xFFD6E00UL, (uint32_t)sector, 512);
         total += n;
-        if (!load_block(sector, (uint16_t)n)) { ok = 0; break; }
+        if (!io_load_block(sector, (uint16_t)n)) { ok = 0; break; }
     }
     close(fd);
-    finish_load();
+    io_finish_load();
     cur_dev = 1;
     if (ok) {
         char *p = put_str(msg, "LOADED FROM SD, ");
         p = put_u32(p, total);
         put_str(p, " BYTES READ")[0] = 0;
     } else {
-        set_msg("FILE TOO BIG, TRUNCATED");
+        set_msg("FILE TOO BIG");
     }
 }
 

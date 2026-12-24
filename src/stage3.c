@@ -27,12 +27,12 @@ void apply_theme(uint8_t t)
 /* ---- Overlays ------------------------------------------------------------ */
 /* Offsets in the store image and sizes (absolute symbols, ld/link.ld). */
 extern char __ovp_off[], __ovp_size[], __ovu_off[], __ovu_size[], __ovx_off[], __ovx_size[],
-    __ovm_off[], __ovm_size[];
+    __ovm_off[], __ovm_size[], __ovd_off[], __ovd_size[];
 static uint8_t ovl_cur = 0xFF;
 void ovl_load(uint8_t id)
 {
-    static char *const off[4] = {__ovp_off, __ovu_off, __ovx_off, __ovm_off};
-    static char *const size[4] = {__ovp_size, __ovu_size, __ovx_size, __ovm_size};
+    static char *const off[5] = {__ovp_off, __ovu_off, __ovx_off, __ovm_off, __ovd_off};
+    static char *const size[5] = {__ovp_size, __ovu_size, __ovx_size, __ovm_size, __ovd_size};
     if (id == ovl_cur) return;
     lcopy(STORE_OFF(off[id]), OV_VMA, (uint16_t)size[id]);
     ovl_cur = id;

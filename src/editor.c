@@ -211,7 +211,7 @@ void draw_status(void)
         }
     }
     *p = 0;
-    /* too long for 80 columns: drop the "MEGA#Markdown 1.0  " title */
+    /* too long for 80 columns: drop the "MEGA#Markdown 0.7 Beta  " title */
     if (w && p - line > cols) memmove(line + 1, line + sizeof("MEGA#Markdown " MM_VERSION "  "), (uint8_t)(p - line - sizeof("MEGA#Markdown " MM_VERSION "  ") + 1));
     if (strlen(line) > cols) line[cols] = 0;
     status_line(line);
@@ -515,7 +515,7 @@ static uint8_t clip_range(uint32_t *a, uint32_t *b)
         if (*a == *b) return 0;
     }
     if (*b - *a > CLIP_SIZE) {
-        set_msg("TOO BIG FOR CLIPBOARD (12KB)");
+        set_msg("CLIPBOARD FULL");
         return 0;
     }
     return 1;
@@ -1093,7 +1093,9 @@ int main(void)
             if (bench_n) { bench(); continue; }
 #endif
             if (mouse_poll()) {
-                msg[0] = 0;
+                /* A click is not a key. Leave a save error on the status
+                 * bar until the next real key, so a failed SD Save As
+                 * cannot vanish before it can be read. */
                 dr_ok = dr_arm = 0;
                 mouse_click();
                 dr_ok = 0;
