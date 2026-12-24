@@ -13,7 +13,7 @@
 #define POKE(a, v) (*(volatile uint8_t *)(a) = (uint8_t)(v))
 #define PEEK(a) (*(volatile uint8_t *)(a))
 
-#define MM_VERSION "1.04"
+#define MM_VERSION "0.7 Beta"
 /* v1.03 (Tier 1): screen row offsets, row_off[y] = y * cols, filled by
  * set_mode(), so no row address needs a software multiply. */
 extern uint16_t row_off[25];

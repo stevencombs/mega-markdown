@@ -316,7 +316,11 @@ void sd_save(void)
     pos = 0;
     /* Pass 1: measure the file (writefile cannot grow it). */
     fd = sd_open_notes();
-    if (fd == 0xFF) return;
+    if (fd == 0xFF) {
+        if (!strncmp(msg, "SD: FILE MISSING", 16))
+            set_msg("SD: OVERWRITE EXISTING FILE ONLY");
+        return;
+    }
     while ((n = hyppo_readfile()) != 0) size += n;
     close(fd);
     if (size == 0) {

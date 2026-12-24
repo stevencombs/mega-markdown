@@ -52,7 +52,8 @@ Full setup instructions, downloads, and the hands-on tutorial live at **[retroco
 1. Grab the latest `v0.7 Beta` `.d81` or `.prg` from **[Releases](https://github.com/stevencombs/mega-markdown/releases)** (or **[retrocombs.com/mega-markdown](https://retrocombs.com/mega-markdown/)**).
 2. Copy `mega-markdown.d81` to your MEGA≡65 SD card (or mount it in Xemu as drive 8).
 3. Run `BOOT` (or `DLOAD "MEGA-MARKDOWN"` then `RUN`).
-4. Press `CTRL+P` for menus, `CTRL+U` for Preview, and `CTRL+A` (or `F1`) for the built-in Help window.
+4. SD card Save overwrites an existing file only (`SD: OVERWRITE EXISTING FILE ONLY`).
+5. Press `CTRL+P` for menus, `CTRL+U` for Preview, and `CTRL+A` (or `F1`) for the built-in Help window.
 
 ## Screenshots (Xemu)
 
