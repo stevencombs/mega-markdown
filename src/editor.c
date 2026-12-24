@@ -813,7 +813,7 @@ static void try_quit(void)
     }
     if (!ask_unsaved()) return;
     recover_mark_clean();
-    system_reset();
+    basic_leave();
 }
 
 static void save_cur(void)
