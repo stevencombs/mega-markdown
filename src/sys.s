@@ -154,30 +154,20 @@ irq_on:
 	cli
 	rts
 
-; void basic_leave(void)
-; Return to BASIC 65 READY. without a machine reset. Clear MAP, put back the
-; ROM mapping BASIC had, restore the BASIC screen with CINT, then jump
-; through the BASIC warm-start vector. Lives in the low region so it still
-; runs after $A000-$BFFF is ROM again.
-.global basic_leave
-.section .text.basic_leave,"ax",@progbits
-basic_leave:
+; void system_reset(void)
+; Put back the ROM mapping BASIC had (the llvm-mos start-up code hides the
+; ROM at $A000-$CFFF and the KERNAL reset code needs it), then reset through
+; the reset vector at $FFFC.
+.global system_reset
+.section .text.system_reset,"ax",@progbits
+system_reset:
 	sei
 	cld
-	lda #0
-	tax
-	tay
-	taz
-	map
-	eom
-	sta $D015
 	lda #$3F
 	sta $01
 	lda #$64
 	sta $D030
-	jsr $FF81
-	cli
-	jmp ($A002)
+	jmp ($FFFC)
 
 ; uint8_t sd_opendir(void): Hyppo trap $12 (opendir, dos.asm) on the
 ; current directory. Returns the file descriptor, or $FF on failure.
