@@ -78,14 +78,16 @@ uint8_t files_ov(uint8_t save_as)
     else if (k == 's') dev = 1;
     else return 0;
     status_line(" READING DIRECTORY...");
-    all = dev == 8 ? floppy_dir() : sd_list();
-    /* OpenROM in Xemu mounts the D81 on the F011 but KERNAL device 8
-     * reports device not present. Read that image directly. A failed
-     * KERNAL attempt leaves DIR FAILED / NO DRIVE 8 in msg; clear that
-     * when the F011 listing succeeds so Esc does not look like a failure. */
-    if (dev == 8 && all == 0xFF) {
+    /* The internal drive is the F011. On BASIC 65 V920413 a KERNAL "$"
+     * read can unmap ROM and BRK into this overlay, so list a mounted
+     * D81 through the F011 first. KERNAL device 8 is the fallback when
+     * the F011 has no disk. */
+    if (dev == 8) {
         all = d81_dir();
-        if (all != 0xFF) msg[0] = 0;
+        if (all == 0xFF) all = floppy_dir();
+        else msg[0] = 0;
+    } else {
+        all = sd_list();
     }
     if (all == 0xFF) {
         if (!msg[0]) set_msg(dev == 8 ? "DISK: NO DRIVE 8" : "SD: NO DIRECTORY");

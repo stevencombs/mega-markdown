@@ -87,6 +87,14 @@ void floppy_save(void)
 {
     uint32_t i, L = text_len();
     uint8_t c;
+    /* Prefer the F011 while a D81 is mounted. A KERNAL save on BASIC 65
+     * V920413 can unmap ROM and leave the editor on a blank page. */
+    ovl_load(OV_D);
+    if (d81_present()) {
+        d81_save();
+        editor_refresh();
+        return;
+    }
     kernal_enter();
     if (!open_ch15()) {
         after_kernal();
@@ -143,7 +151,7 @@ uint8_t floppy_dir(void)
     cbm_k_setnam("$");
     if (cbm_k_open() == 0 && cbm_k_chkin(2) == 0) {
         cbm_k_chrin(); cbm_k_chrin();            /* load address */
-    while (n < 128) {
+    while (n < 128 && line < 128) {
         uint8_t guard = 0, st;
         if (cbm_k_readst() & 0xC3) break;
         cbm_k_chrin();                        /* line link */
@@ -267,6 +275,12 @@ void floppy_load(void)
     uint8_t c, st;
     uint16_t n = 0;
     uint8_t ok = 1;
+    ovl_load(OV_D);
+    if (d81_present()) {
+        d81_load();
+        editor_refresh();
+        return;
+    }
     kernal_enter();
     if (!open_ch15()) {
         after_kernal();

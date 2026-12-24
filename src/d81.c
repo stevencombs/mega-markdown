@@ -90,6 +90,11 @@ static uint8_t dir_find(uint8_t want_free)
     return 0;
 }
 
+uint8_t d81_present(void)
+{
+    return d81_get(40, 3);
+}
+
 void d81_load(void)
 {
     uint8_t t, s, n, ok = 1;

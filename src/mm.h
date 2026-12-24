@@ -163,6 +163,7 @@ uint8_t floppy_dir(void);       /* io.c: names into FLIST, returns count */
 uint8_t d81_dir(void);         /* F011 fallback when KERNAL device 8 is absent */
 void d81_load(void);
 void d81_save(void);
+uint8_t d81_present(void);     /* 1 when the F011 can read the mounted D81 */
 void buf_reset(void);
 uint8_t io_load_block(uint8_t *b, uint16_t n);
 void io_finish_load(void);

@@ -11,13 +11,19 @@
  * 1 KB stack area (zeros) and the high region, so a plain LOAD/RUN of the
  * single file puts everything in place. */
 __basic_zp_start = 0x0002;
-__basic_zp_end = 0x0090;
+/* llvm-mos may use $02-$7F only. $80-$FF is live BASIC 65 / KERNAL / IRQ
+ * zero page on ROM V920413. The SDK default -mlto-zp=110 fills through $8F;
+ * build.sh passes -mlto-zp=94 so the compiler stops at $80. $FC-$FF hold
+ * the 28-bit VIC-IV scratch pointer, saved and restored around each access. */
+__basic_zp_end = 0x0080;
 
 MEMORY {
     /* Program + constants in $2001-$9DFF; soft stack $9E00-$9FFF (512 bytes, grows
      * down). llvm-mos keeps most locals in static frames, not on this stack. */
-    ram (rw) : ORIGIN = 0x2001, LENGTH = 0x7dff
-    stk (rw) : ORIGIN = 0x9e00, LENGTH = 0x0200
+    ram (rw) : ORIGIN = 0x2001, LENGTH = 0x7e4f
+    /* KERNAL zero-page wrappers. Copied here from the PRG tail at startup. */
+    kwrap (rw) : ORIGIN = 0x0400, LENGTH = 0x0400
+    stk (rw) : ORIGIN = 0x9e50, LENGTH = 0x01b0
     hi  (rx) : ORIGIN = 0xa000, LENGTH = 0x19d0
     /* Overlay window $B9D0-$CFFF: overlays run here (ovl.c). $B800-$B9CF
      * stays resident so the low region can spare a little code. */
@@ -76,6 +82,18 @@ SECTIONS {
     .ovpf (NOLOAD) : { *preview.o(.noinit .noinit.*) } >ovfp
     .ovuf (NOLOAD) : { *ui.o(.noinit .noinit.*) } >ovfu
     .ovmf (NOLOAD) : { *format.o(.noinit .noinit.*) *menus.o(.noinit .noinit.*) } >ovfm
+    /* The 20-byte DMA list lives in normal RAM. $1600-$1DFF has no room
+     * left once that list leaves zero page. */
+    .dmalist (NOLOAD) : { *(.bss.dmalist) } >ram
+    .kwrap : { *(.kwrap) } >ram
+    .kbrk : { KEEP(*(.kbrk)) } >ram
+    .kwrapbss 0x16C0 (NOLOAD) : { *(.bss.kwrap) *(.bss.setlfs_sa) } >vars
+    /* 512-byte sector buffer. Moved out of $1700 so non-LTO io.c fits
+     * below the Hyppo page. $0600 is page-aligned and inside the first 32 KB. */
+    .scratch 0x0600 (NOLOAD) : { *(.bss.scratch) } >kwrap
+    /* llvm-mos zero page saved across KERNAL calls. $1635-$16FF is the
+     * gap before the 256-byte-aligned scratch buffer at $1700. */
+    .zpswap 0x1640 (NOLOAD) : { *(.bss.zpswap) } >vars
     INCLUDE c.ld
     .hitext : { *(.hitext .hitext.*) *(.hirodata .hirodata.*) } >hi
 }
@@ -104,11 +122,14 @@ ASSERT(SIZEOF(.ovm) <= 0x1630, "menu overlay larger than the window")
 ASSERT(SIZEOF(.ovd) <= 0x1630, "d81 overlay larger than the window")
 ASSERT(SIZEOF(.ovpf) <= 0x100 && SIZEOF(.ovuf) <= 0x100 && SIZEOF(.ovmf) <= 0x100, "overlay frames past $1FFF")
 ASSERT(ADDR(.noinit) + SIZEOF(.noinit) <= 0x1e00, "variables past $1DFF (Hyppo page at $1E00)")
+ASSERT(ADDR(.zp) + SIZEOF(.zp) <= 0x80, "llvm-mos zero page overlaps BASIC 65 $80-$FF")
+ASSERT(dmalist >= 0x0100, "DMA list must sit outside zero page")
+ASSERT(ADDR(.zpswap) + SIZEOF(.zpswap) <= 0x1700, "zero-page swap buffer hits the scratch buffer")
 ASSERT(__store_len <= 0x7000, "store image past bank 1 $18FFF (FLIST is at $19000)")
 
 INPUT(unmap-basic.o)
 
-__stack = 0xa000; /* soft stack: 512 bytes at $9E00-$9FFF, see MEMORY */
+__stack = 0xa000; /* soft stack: 496 bytes at $9E10-$9FFF, see MEMORY */
 __hi_end = ADDR(.hitext) + SIZEOF(.hitext);
 
 OUTPUT_FORMAT {

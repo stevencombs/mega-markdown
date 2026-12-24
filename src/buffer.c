@@ -95,6 +95,7 @@ void gap_to(uint32_t p)
         n = gs - p;
         gl = ge - gs;
         chunk = n < gl ? n : gl;
+        if (!chunk) break; /* a DMA count of 0 copies 64 KB */
         if (chunk > 0x8000UL) chunk = 0x8000UL;
         cur_line -= count_nl_phys(gs - chunk, chunk);
         lcopy(BUF_BASE + gs - chunk, BUF_BASE + ge - chunk, (size_t)chunk);
@@ -105,6 +106,7 @@ void gap_to(uint32_t p)
         n = p - gs;
         gl = ge - gs;
         chunk = n < gl ? n : gl;
+        if (!chunk) break; /* a DMA count of 0 copies 64 KB */
         if (chunk > 0x8000UL) chunk = 0x8000UL;
         cur_line += count_nl_phys(ge, chunk);
         lcopy(BUF_BASE + ge, BUF_BASE + gs, (size_t)chunk);

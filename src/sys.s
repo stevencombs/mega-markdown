@@ -12,7 +12,9 @@ zp_boot:
 	cpx #$8E
 	bne zp_boot
 
-.section .bss.basic_zp,"aw",@nobits
+; NOLOAD/.noinit: crt0 zeros .bss after this capture, which would wipe
+; the BASIC zero page before the first KERNAL call.
+.section .noinit.basic_zp,"aw",@nobits
 basic_zp:
 	.zero 142
 
@@ -137,14 +139,56 @@ hr_fail:
 ; read as ROM, and prompts draw blank. The KERNAL can also leave MAP set,
 ; so kernal_leave clears MAP before it writes $D030. Interrupts stay off;
 ; the KERNAL may enable them itself.
+; llvm-mos owns $02-$7F while the editor runs. The MEGA65 KERNAL keeps
+; its variables in $0002-$15FF, so a KERNAL call must see the KERNAL
+; copy of $02-$7F. basic_zp holds that copy: captured at boot, then
+; updated when the KERNAL returns.
+.section .bss.zpswap,"aw",@nobits
+mos_zp:
+	.zero 126
+
+.section .text.zp_swap,"ax",@progbits
+.global zp_to_kern
+zp_to_kern:
+	ldy #0
+ztk:
+	lda $0002,y
+	sta mos_zp,y
+	lda basic_zp,y
+	sta $0002,y
+	iny
+	cpy #126
+	bne ztk
+	rts
+
+.global zp_to_mos
+zp_to_mos:
+	ldy #0
+ztm:
+	lda $0002,y
+	sta basic_zp,y
+	lda mos_zp,y
+	sta $0002,y
+	iny
+	cpy #126
+	bne ztm
+	rts
+
 .global kernal_enter
 .section .text.kernal_enter,"ax",@progbits
 kernal_enter:
 	sei
-	; A previous Hyppo or MAP call can leave the 45GS02 MAP set, so the
-	; 16-bit stores below miss $01 / $D030 and CBDOS runs with the wrong
-	; bank. Clear MAP first, then map the KERNAL.
-	jsr map_clear
+	; BASIC 65 can rewrite the BRK vector. Point it back at the stub,
+	; which lives in the loaded program below $A000.
+	lda #<kern_brk
+	sta $0316
+	lda #>kern_brk
+	sta $0317
+	; Do not clear MAP here. map_clear ends with EOM, which turns IRQs
+	; back on while the KERNAL is still unmapped. On BASIC 65 V920413
+	; that interrupt returns to BASIC or faults the next colour-RAM fill.
+	; Startup already runs with MAP clear, and kernal_leave clears MAP
+	; after the KERNAL call.
 	lda $01
 	sta saved_01
 	lda $D030
@@ -201,9 +245,11 @@ saved_d030:
 .global kernal_setbnk00
 .section .text.kernal_setbnk00,"ax",@progbits
 kernal_setbnk00:
+	jsr kwrap_in
 	lda #0
 	ldx #0
-	jmp $FF6B
+	jsr $FF6B
+	jmp kwrap_out
 
 ; void irq_off(void) / void irq_on(void)
 .global irq_off
@@ -221,9 +267,9 @@ irq_on:
 ; 28-bit VIC-IV access at $0FFD3000+reg. 16-bit $D0xx misses the real
 ; registers when MAP is set or I/O is not visible. The 32-bit [zp],Z
 ; load ignores MAP and $01, so startup can read VIC-IV without changing
-; banking. The pointer sits at $52-$55, past llvm-mos ZP ($02-$51), and
-; those four bytes plus Z are restored before return. Z is 0 again, which
-; llvm-mos and BASIC 65 both require.
+; banking. The pointer sits at $FC-$FF. llvm-mos zero page stops at $FC,
+; so compiled code cannot allocate those bytes. $FC-$FF and Z are restored
+; before return. Z is 0 again, which llvm-mos and BASIC 65 both require.
 ; vic_read: X = register low byte ($00-$7F), value returned in A.
 ; vic_write: X = register low byte, A = value.
 .section .bss.vic_ptr,"aw",@nobits
@@ -236,32 +282,32 @@ vic_x_save:
 
 .section .text.vic_rw,"ax",@progbits
 vic_open:
-	lda $52
+	lda $FC
 	sta vic_ptr_save
-	lda $53
+	lda $FD
 	sta vic_ptr_save+1
-	lda $54
+	lda $FE
 	sta vic_ptr_save+2
-	lda $55
+	lda $FF
 	sta vic_ptr_save+3
 	lda #$00
-	sta $52
+	sta $FC
 	lda #$30
-	sta $53
+	sta $FD
 	lda #$FD
-	sta $54
+	sta $FE
 	lda #$0F
-	sta $55
+	sta $FF
 	rts
 vic_close:
 	lda vic_ptr_save
-	sta $52
+	sta $FC
 	lda vic_ptr_save+1
-	sta $53
+	sta $FD
 	lda vic_ptr_save+2
-	sta $54
+	sta $FE
 	lda vic_ptr_save+3
-	sta $55
+	sta $FF
 	ldz #0
 	rts
 vic_read:
@@ -270,7 +316,7 @@ vic_read:
 	ldx vic_x_save
 	txa
 	taz
-	lda [$52],z
+	lda [$FC],z
 	sta vic_a_save
 	jsr vic_close
 	lda vic_a_save
@@ -284,7 +330,7 @@ vic_write:
 	txa
 	taz
 	lda vic_a_save
-	sta [$52],z
+	sta [$FC],z
 	jsr vic_close
 	lda vic_a_save
 	ldx vic_x_save
@@ -328,6 +374,10 @@ bs_save:
 	inx
 	cpx #NVIC
 	bne bs_save
+	lda #<kern_brk
+	sta $0316
+	lda #>kern_brk
+	sta $0317
 	rts
 
 .section .rodata.vic_regs,"a",@progbits
