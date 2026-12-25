@@ -298,10 +298,28 @@ static void recolour(const uint8_t *o)
  * The theme that is on screen (editor or preview theme) changes live. */
 void prefs_ov(uint8_t over_preview)
 {
-    uint8_t sel = 0, k, *v, max, old[4];
+    uint8_t sel = 0, k, *v, max, old[4], row, col;
     for (;;) {
         prefs_draw(sel);
-        k = wait_key();
+        if (mouse_on) { /* hovering moves the highlight, like the menus */
+            mouse_cell(&row, &col);
+            if (row >= (uint8_t)(PW_Y + 1) && row < (uint8_t)(PW_Y + 1 + NP) &&
+                col > pw_x && col < (uint8_t)(pw_x + pw_w - 1)) {
+                k = (uint8_t)(row - (PW_Y + 1));
+                if (k != sel) { sel = k; continue; }
+            }
+        }
+        k = wait_ui();
+        if (k == 0xFF) continue;
+        if (!k) { /* click a row to choose / change; header or outside closes */
+            mouse_cell(&row, &col);
+            if (row >= (uint8_t)(PW_Y + 1) && row < (uint8_t)(PW_Y + 1 + NP) &&
+                col > pw_x && col < (uint8_t)(pw_x + pw_w - 1)) {
+                k = (uint8_t)(row - (PW_Y + 1));
+                if (k != sel) { sel = k; continue; }
+                k = 0x0D;
+            } else return;
+        }
         sound(0);
         if (k == 0x91) sel = sel ? sel - 1 : NP - 1;
         else if (k == 0x11) sel = sel + 1 < NP ? sel + 1 : 0;

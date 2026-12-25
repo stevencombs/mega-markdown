@@ -127,7 +127,25 @@ uint8_t files_ov(uint8_t save_as)
         else
             fw_row(FW_Y + FW_H - 2, cols == 80 ? "UP/DOWN choose  RETURN open  M .md only  ESC cancel"
                                                : "UP/DN RETURN open M .md only ESC", COL_HEAD);
-        k = wait_key();
+        if (mouse_on) { /* hovering moves the highlight, like the menus */
+            mouse_cell(&y, &i);
+            if (n && y >= (uint8_t)(FW_Y + 2) && y < (uint8_t)(FW_Y + 2 + FW_L) &&
+                i > fw_x && i < (uint8_t)(fw_x + fw_w - 1)) {
+                i = (uint8_t)(first + y - (FW_Y + 2));
+                if (i < n && i != sel) { sel = i; continue; }
+            }
+        }
+        k = wait_ui();
+        if (k == 0xFF) continue;
+        if (!k) { /* click: row selects, header / outside dismisses */
+            mouse_cell(&y, &i);
+            if (n && y >= (uint8_t)(FW_Y + 2) && y < (uint8_t)(FW_Y + 2 + FW_L) &&
+                i > fw_x && i < (uint8_t)(fw_x + fw_w - 1)) {
+                i = (uint8_t)(first + y - (FW_Y + 2));
+                if (i < n) { sel = i; k = 0x0D; }
+                else continue;
+            } else return fw_close(0);
+        }
         if (k == 0x91 && sel) sel--;
         else if (k == 0x11 && sel + 1 < n) sel++;
         else if (k == 0x1B || k == 0x03) return fw_close(0);

@@ -59,6 +59,32 @@ uint8_t mouse_poll(void)
     return click;
 }
 
+/* File list / Preferences: wait for a key, a 1351 click, or pointer motion.
+ * Typing hides the pointer, matching the drop-down menus. */
+uint8_t wait_ui(void)
+{
+    uint8_t k;
+    uint16_t ox = mouse_x, oy = mouse_y;
+    for (;;) {
+        k = get_key();
+        if (k) {
+            if (mouse_on) {
+                mouse_on = 0;
+                spr_pointer(0, 0, 0);
+            }
+            return k;
+        }
+        if (mouse_poll()) return 0;
+        if (mouse_on && (mouse_x != ox || mouse_y != oy)) return 0xFF;
+    }
+}
+
+void mouse_cell(uint8_t *row, uint8_t *col)
+{
+    *row = (uint8_t)(mouse_y >> 3);
+    *col = (uint8_t)(mouse_x / (cols == 80 ? 4 : 8));
+}
+
 static const char *const titles[] = {"File", "Edit", "Format", "View", "Prefs", "Help"};
 const uint8_t title_x[] = {1, 6, 11, 18, 23, 29};
 static const uint8_t title_w[] = {4, 4, 6, 4, 5, 4};
