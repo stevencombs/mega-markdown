@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and test notes
+    url: https://github.com/stevencombs/mega-markdown/discussions
+    about: Ask general questions or share MEGA≡65 / Xemu test notes in Discussions.
+  - name: Roadmap voting
+    url: https://github.com/stevencombs/mega-markdown/discussions
+    about: Vote on the v1.0 and post-v1.0 roadmap in Discussions.

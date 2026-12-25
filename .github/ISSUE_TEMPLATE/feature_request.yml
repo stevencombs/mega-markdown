@@ -1,0 +1,42 @@
+name: Feature request
+description: Suggest a post-v1.0 idea for the MEGA≡65 Markdown editor.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MEGA#Markdown `v1.0` is focused on current feature stability. New features wait until after `v1.0`.
+
+        Use this form for post-`v1.0` ideas. For bugs in the current beta, please file a bug report instead.
+
+        Roadmap voting belongs in [GitHub Discussions](https://github.com/stevencombs/mega-markdown/discussions). The current roadmap is at [retrocombs.com/mega-markdown/roadmap](https://retrocombs.com/mega-markdown/roadmap/).
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What should MEGA#Markdown do after v1.0?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why this would help
+      description: Who would use it, and what writing or file task does it make easier?
+    validations:
+      required: true
+  - type: dropdown
+    id: timing
+    attributes:
+      label: Timing
+      description: v1.0 stays limited to current feature stability.
+      options:
+        - After v1.0
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra context
+      description: Optional mock-ups, related MEGA≡65 software, or notes from beta testing.

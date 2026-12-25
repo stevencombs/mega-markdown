@@ -1,0 +1,91 @@
+name: Bug report
+description: Report a MEGA#Markdown bug from real MEGA≡65 hardware or Xemu.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing MEGA#Markdown, the native Markdown editor for the MEGA≡65.
+
+        `v1.0` is focused on current feature stability. Environment details help reproduce hardware and Xemu findings.
+
+        General questions and roadmap voting belong in [GitHub Discussions](https://github.com/stevencombs/mega-markdown/discussions).
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      description: Where did you run MEGA#Markdown?
+      options:
+        - Real MEGA≡65 hardware
+        - Xemu emulator (xmega65)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: hardware-details
+    attributes:
+      label: Hardware board revision / core
+      description: For real MEGA≡65 hardware, note the board revision and core if you know them. Leave blank for Xemu-only reports.
+      placeholder: e.g. R3 / R6, core 0.97
+  - type: input
+    id: xemu-version
+    attributes:
+      label: Xemu xmega65 build version
+      description: For Xemu reports, paste the emulator build version. Leave blank for hardware-only reports.
+      placeholder: e.g. 20260129235930-master
+  - type: input
+    id: rom-version
+    attributes:
+      label: ROM version
+      description: The BASIC 65 banner is enough if that is all you have.
+      placeholder: e.g. BASIC 65 V920413
+    validations:
+      required: true
+  - type: dropdown
+    id: storage-launch
+    attributes:
+      label: Storage / launch setup
+      description: How did you start MEGA#Markdown, and where were the files?
+      options:
+        - .d81 via AUTOBOOT.C65 (BOOT)
+        - .prg direct load (DLOAD "MEGA-MARKDOWN" then RUN)
+        - SD card image (Xemu)
+        - Real SD card
+        - Other (describe in Steps to reproduce)
+    validations:
+      required: true
+  - type: input
+    id: mm-version
+    attributes:
+      label: MEGA#Markdown version
+      placeholder: e.g. v0.7-beta
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: upload
+    id: screenshots
+    attributes:
+      label: Screenshots / attachments
+      description: Photos of real hardware, Xemu screenshots, or related files help a lot.
