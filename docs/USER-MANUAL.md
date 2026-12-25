@@ -91,7 +91,7 @@ Press **CTRL+P** (or MEGA+P), or click the menu bar with a 1351 mouse. LEFT/RIGH
 
 | Menu | Items |
 |---|---|
-| **File** | New, Open..., Save, Save as..., Save to floppy, Load from floppy, Save to SD card, Load from SD card, Quit |
+| **File** | New, Open..., Save, Save as..., Quit |
 | **Edit** | Undo, Redo, Mark selection, Cut, Copy, Paste, Find, Find next, Replace, Go to line |
 | **Format** | Heading 1-3, Bold, Italic, Inline code, Code block, Bullet list, Numbered list, Blockquote, Link, Image, Horizontal rule, Task item (v1.04) |
 | **View** | Preview, 80/40 columns, Heading outline |

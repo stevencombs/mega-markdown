@@ -102,12 +102,12 @@ check("mouse pointer hidden while no mouse moves", not (vic(0x15) & 1), "$D015=$
 # ------------------------------------------------------------------ menus
 x.key("ctrl+p"); settle(0.8)
 rows = x.screen()
-check("CTRL+P opens the File menu", find_row("New", rows) == 2 and find_row("Save to floppy", rows) == 6 and raw(1)[0] == 0x04, rows[2].strip())
+check("CTRL+P opens the File menu", find_row("New", rows) == 2 and find_row("Quit", rows) == 6 and raw(1)[0] == 0x04, rows[2].strip())
 y_first = vic(0x03)
 check("sprite highlight bar on (sprites 1-3 enabled)", (vic(0x15) & 0x0E) == 0x0E, "$D015=$%02X" % vic(0x15))
 check("highlight bar on the first item (sprite 1 Y = 50 + 2*8)", y_first == 66, "Y=%d" % y_first)
 check("bar is 64-pixel-wide sprites behind the text", (vic(0x57) & 0x0E) == 0x0E and (vic(0x1B) & 0x0E) == 0x0E, "$D057=$%02X $D01B=$%02X" % (vic(0x57), vic(0x1B)))
-mega_rows = [i for i in range(2, 11) if 0x01 in raw(i)]  # v1.0 File menu has 9 items
+mega_rows = [i for i in range(2, 7) if 0x01 in raw(i)]  # File menu has 5 items; Quit shows MEGA+Q
 check("MEGA-key glyph shown beside menu shortcuts", len(mega_rows) >= 3, "rows %s" % mega_rows)
 x.shot(os.path.join(OUT, "s2-01-menu-file.png"))
 x.key("Down", "Down"); settle(0.5)
@@ -317,7 +317,7 @@ check("$A000-$%04X code loaded intact by DLOAD" % hi_end, mem == prg[2 + 0xA000 
 lo = xd.peek(0x2001, 0x1000)
 check("$2001 code loaded intact by DLOAD", lo == prg[2:2 + 0x1000])
 xd.key("ctrl+p"); time.sleep(1)
-check("menus work after DLOAD (code at $A000+)", "Save to floppy" in "".join(xd.screen()))
+check("menus work after DLOAD (code at $A000+)", "Save as..." in "".join(xd.screen()) and "Save to floppy" not in "".join(xd.screen()))
 xd.shot(os.path.join(OUT, "s2-12-dload-run-menu.png"))
 xd.stop()
 

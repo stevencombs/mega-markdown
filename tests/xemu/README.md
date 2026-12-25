@@ -93,6 +93,24 @@ on first rows, blank on wrapped rows, wrap at 75 / 35, cursor and Go to line
 alignment, scrolling, live toggle behind the Prefs window).
 Run `v1_full_test.py`, `stage1_test.py` and `stage2_test.py` as well.
 
+## v1.0 stability suite
+
+```sh
+# ROM 920413 recommended; D81 is the build image with AUTOBOOT.C65
+python3 tests/xemu/v10_stability_test.py build/mega-markdown.prg \
+    build/mega-markdown.prg.elf build/mega-markdown.d81 out/
+```
+
+`v10_stability_test.py` is the repeatable v1.0 gate: `.prg` load + `RUN`,
+`.d81` `BOOT` / `AUTOBOOT.C65`, File menu limited to New / Open... / Save /
+Save as... / Quit, Open/Save/Save as on floppy and SD, keyboard and 1351
+mouse dialogs, Esc cancel, Preview (`CTRL+U`), Attic RAM autosave and
+Recovery Mode, and Quit. On a `.prg`, Quit returns to `READY.`. On an
+autoboot `.d81`, `system_reset()` reloads `AUTOBOOT.C65`. Xemu
+`20261205130457` uses a Unix-domain `-uartmon` socket; connect after
+onboarding. Unhandled memory traps are read from the Xemu log (do not pass
+`-skipunhandledmem`).
+
 ## v1.0 suite
 
 ```sh
