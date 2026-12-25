@@ -105,11 +105,12 @@ python3 tests/xemu/v10_stability_test.py build/mega-markdown.prg \
 `.d81` `BOOT` / `AUTOBOOT.C65`, File menu limited to New / Open... / Save /
 Save as... / Quit, Open/Save/Save as on floppy and SD, keyboard and 1351
 mouse dialogs, Esc cancel, Preview (`CTRL+U`), Attic RAM autosave and
-Recovery Mode, and Quit. On a `.prg`, Quit returns to `READY.`. On an
-autoboot `.d81`, `system_reset()` reloads `AUTOBOOT.C65`. Xemu
-`20261205130457` uses a Unix-domain `-uartmon` socket; connect after
-onboarding. Unhandled memory traps are read from the Xemu log (do not pass
-`-skipunhandledmem`).
+Recovery Mode, and Quit. Recovery Mode and `.prg` Quit run on a `DLOAD` +
+`RUN` session so a hard reset is not confused with Xemu `-prg` re-inject.
+On a `.prg`, Quit returns to `READY.`. On an autoboot `.d81`,
+`system_reset()` reloads `AUTOBOOT.C65`. Xemu `20261205130457` uses a
+Unix-domain `-uartmon` socket; connect after onboarding. Unhandled memory
+traps are read from the Xemu log (do not pass `-skipunhandledmem`).
 
 ## v1.0 suite
 

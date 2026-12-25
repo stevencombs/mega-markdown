@@ -267,6 +267,8 @@ void after_load(void);           /* editor.c: reset view/undo after a load */
 extern uint16_t mouse_x, mouse_y;
 extern uint8_t mouse_on;
 uint8_t mouse_poll(void);        /* 1 = left button newly pressed */
+uint8_t wait_ui(void);           /* key, 0 = click, 0xFF = pointer moved */
+void mouse_cell(uint8_t *row, uint8_t *col);
 uint8_t menu_run(uint8_t m, uint8_t by_mouse); /* returns a key / command or 0 */
 uint8_t menu_at(uint8_t col);    /* menu index under a menu-bar column, 0xFF none */
 void menu_bar_draw(void);

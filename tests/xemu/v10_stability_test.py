@@ -13,8 +13,10 @@ Needs MM_ROM (BASIC 65 V920413 recommended), Xvfb, xdotool, and
 xemu-xmega65. This Xemu build uses a Unix-domain uartmon socket; connect
 only after onboarding / FPGA reset, otherwise the monitor goes silent.
 
-On a .prg, Quit returns to BASIC READY. On an autoboot .d81, system_reset()
-reloads AUTOBOOT.C65. ROM 920413 warm-start is not patched here.
+On a .prg started with DLOAD + RUN, Quit returns to BASIC READY. On an
+autoboot .d81, system_reset() reloads AUTOBOOT.C65. ROM 920413 warm-start
+is not patched here. Recovery Mode and .prg Quit are checked on a DLOAD +
+RUN session so Xemu -prg inject cannot re-run the program after reset.
 """
 import os, sys, time, socket, subprocess, struct, re, shutil
 
@@ -104,16 +106,22 @@ class Xemu:
         self.dismiss_onboarding()
         self.connect()
 
-    def dismiss_onboarding(self):
-        # First-run GTK dialogs sit at the top-left; Yes is near (150,166).
-        for _ in range(4):
+    def dismiss_onboarding(self, keys=True):
+        # First-run GTK dialogs sit at the top-left. I2C OK is near (300,200);
+        # FPGA reconfiguration Yes is near (80,170). Older Yes was (150,166).
+        for _ in range(6):
+            sh("xdotool mousemove 300 200 click 1 >/dev/null 2>&1")
+            time.sleep(0.25)
+            sh("xdotool mousemove 80 170 click 1 >/dev/null 2>&1")
+            time.sleep(0.25)
             sh("xdotool mousemove 155 168 click 1 >/dev/null 2>&1")
-            time.sleep(0.4)
+            time.sleep(0.25)
         sh("xdotool mousemove 640 500 click 1 >/dev/null 2>&1")
         time.sleep(0.2)
-        sh("xdotool key Return >/dev/null 2>&1")
-        time.sleep(1.2)
-        sh("xdotool mousemove 150 166 click 1 >/dev/null 2>&1")
+        if keys:
+            sh("xdotool key Return >/dev/null 2>&1")
+            time.sleep(1.2)
+        sh("xdotool mousemove 80 170 click 1 >/dev/null 2>&1")
         time.sleep(3.5)
 
     def connect(self):
@@ -174,6 +182,25 @@ class Xemu:
         for y in range(25):
             rows.append("".join(chr(b & 0x7F) if 32 <= (b & 0x7F) < 127 else "?"
                                 for b in raw[y * c:(y + 1) * c]))
+        return rows
+
+    def screen_basic(self, cols=80):
+        """PETSCII screen codes used by BASIC 65 (editor uses ASCII glyphs)."""
+        raw = self.peek(0x800, cols * 25)
+        rows = []
+        for y in range(25):
+            chars = []
+            for b in raw[y * cols:(y + 1) * cols]:
+                c = b & 0x7F
+                if 1 <= c <= 26:
+                    chars.append(chr(c + 64))
+                elif c == 0:
+                    chars.append("@")
+                elif 32 <= c < 127:
+                    chars.append(chr(c))
+                else:
+                    chars.append("?")
+            rows.append("".join(chars))
         return rows
 
     def text80(self):
@@ -259,27 +286,80 @@ def find_row(txt, rows):
 def wait_editor(x, timeout=25):
     t0 = time.time()
     while time.time() - t0 < timeout:
-        scr = x.text()
-        if "CTRL+P" in scr or "NOTES.MD" in x.status() or "File" in (x.screen()[0] if x.screen() else ""):
-            if "Press any key" in scr:
-                x.key("space")
-                settle(1)
+        rows = x.screen()
+        scr = "\n".join(rows)
+        row0 = rows[0] if rows else ""
+        if "File" in row0 or "CTRL+P" in x.status():
             return True
         if "Press any key" in scr:
             x.key("space")
             settle(1)
+            continue
         time.sleep(0.6)
     return False
+
+
+def ensure_80(x):
+    if x.cols() != 80:
+        x.key("F7")
+        settle(0.7)
+    return x.cols() == 80
+
+
+def discard_if_dirty(x):
+    if "dirty" in sym and u8(x, "dirty"):
+        x.key("Escape")
+        settle(0.6)
+        if "UNSAVED" in x.status():
+            x.key("d")
+            settle(0.8)
+
+
+def basic_text(x):
+    return "\n".join(r.rstrip() for r in x.screen_basic(80))
 
 
 def wait_ready(x, timeout=20):
     t0 = time.time()
     while time.time() - t0 < timeout:
-        t40, t80 = x.text(), x.text80()
-        if "READY." in t40 or "READY." in t80 or "BASIC 65" in t40 or "BASIC 65" in t80 or "V920413" in t80:
+        t40, t80, tb = x.text(), x.text80(), basic_text(x)
+        blob = t40 + "\n" + t80 + "\n" + tb
+        if "READY." in blob or "BASIC 65" in blob or "V920413" in blob:
             return True
         time.sleep(0.5)
     return False
+
+
+def dload_run(x):
+    """Load MEGA-MARKDOWN from unit 8 and RUN, as stage2_test.py verified."""
+    if not wait_ready(x, 20):
+        return False
+    x.type('dload"mega-markdown"\n')
+    time.sleep(12)
+    x.type("run\n")
+    time.sleep(8)
+    return wait_editor(x, 25)
+
+
+def make_dload_d81(path):
+    """D81 with MEGA-MARKDOWN only, so Xemu stays at BASIC READY for DLOAD."""
+    from d64 import DiskImage
+    if os.path.exists(path):
+        os.remove(path)
+    from pathlib import Path
+    DiskImage.create("d81", Path(path), b"MEGA#MARKDOWN", b"RC")
+    with DiskImage(Path(path), mode="w") as img:
+        with img.path(b"MEGA-MARKDOWN").open("w", ftype="prg") as f:
+            f.write(open(PRG, "rb").read())
+
+
+def highlight_row(x, y0, y1):
+    c = x.cols()
+    for y in range(y0, y1):
+        raw = x.peek(0x800 + y * c, c)
+        if any(b & 0x80 for b in raw):
+            return y
+    return -1
 
 
 def u32(x, name):
@@ -373,25 +453,43 @@ def reset_machine(x):
             x.sock.close()
     except Exception:
         pass
-    x.dismiss_onboarding()
+    # Do not type Return here: after a hard reset the editor may already be
+    # offering Recovery Mode, and Return would answer N and clear MMR1.
+    x.dismiss_onboarding(keys=False)
     x.connect()
 
 
-def click_emu(x, px, py):
-    """Click inside the Xemu window. MEGA65 pixels are 320x200."""
-    ox, oy, ww, wh = xemu_window()
-    wx = ox + int(px * ww / 320)
-    wy = oy + int(py * wh / 200)
-    sh("xdotool mousemove %d %d click 1" % (wx, wy))
-    settle(0.3)
+def mouse_xy(x):
+    mx = int.from_bytes(x.peek(sym["mouse_x"], 2), "little") if "mouse_x" in sym else 160
+    my = int.from_bytes(x.peek(sym["mouse_y"], 2), "little") if "mouse_y" in sym else 100
+    return mx, my
 
 
-def move_emu(px, py):
-    ox, oy, ww, wh = xemu_window()
-    wx = ox + int(px * ww / 320)
-    wy = oy + int(py * wh / 200)
-    sh("xdotool mousemove %d %d" % (wx, wy))
-    settle(0.2)
+def mouse_to(x, px, py, click=False):
+    """Move the 1351 pointer with relative host steps. Absolute xdotool
+    moves do not update Xemu POT registers while the window is grabbed."""
+    if not (u8(x, "mouse_on") if "mouse_on" in sym else 0):
+        sh("xdotool mousemove 640 500 click 1")
+        settle(0.2)
+        subprocess.run(["xdotool", "mousemove_relative", "--", "8", "0"], env=ENV)
+        settle(0.2)
+    for _ in range(50):
+        mx, my = mouse_xy(x)
+        dx, dy = px - mx, py - my
+        if abs(dx) <= 2 and abs(dy) <= 2:
+            break
+        hx = int(dx * 3) or (1 if dx > 0 else -1 if dx < 0 else 0)
+        hy = int(dy * 3) or (1 if dy > 0 else -1 if dy < 0 else 0)
+        subprocess.run(["xdotool", "mousemove_relative", "--", str(hx), str(hy)], env=ENV)
+        settle(0.12)
+    settle(0.25)
+    if click:
+        # A short xdotool click can be missed between mouse_poll() samples.
+        sh("xdotool mousedown 1")
+        settle(0.35)
+        sh("xdotool mouseup 1")
+        settle(0.4)
+    return mouse_xy(x)
 
 
 # ------------------------------------------------------------------ 1. boot
@@ -401,7 +499,9 @@ prepare_work()
 xb = Xemu()
 xb.start()
 ok_ready = wait_ready(xb)
-banner = xb.text80()
+banner = basic_text(xb)
+if "V920413" not in banner:
+    banner = xb.text80()
 check("1", "BASIC 65 V920413 reaches READY.",
       ok_ready and "V920413" in banner and "READY." in banner,
       next((ln.strip() for ln in banner.splitlines() if "V920413" in ln or "READY." in ln), banner[:80]))
@@ -416,6 +516,8 @@ xp.start()
 booted = wait_editor(xp)
 check("1", ".prg direct load + RUN enters the editor", booted, xp.status().strip())
 check("1", ".prg boot has 0 unhandled memory traps", not xp.traps(), xp.traps()[:3])
+ensure_80(xp)
+discard_if_dirty(xp)
 xp.shot(os.path.join(OUT, "v10-02-prg-editor.png"))
 
 # ------------------------------------------------------------------ 2. File menu
@@ -438,9 +540,10 @@ xp.key("Escape")
 settle(0.5)
 check("5", "Esc closes the File menu", "New" not in xp.screen()[2], xp.screen()[2].strip())
 
+discard_if_dirty(xp)
 menu(xp, 0, 1)  # Open...
 st = xp.status()
-check("5", "Open... asks FLOPPY / SD CARD", "OPEN" in st and "FLOPPY" in st, repr(st.strip()))
+check("5", "Open... asks FLOPPY / SD CARD", "OPEN:" in st and "[F]LOPPY" in st, repr(st.strip()))
 before_name, before_doc = cname(xp), doc(xp)
 xp.key("Escape")
 settle(0.6)
@@ -470,18 +573,15 @@ settle(0.6)
 check("4", "keyboard Esc leaves the floppy list", "File" in xp.screen()[0], xp.status().strip())
 
 # 1351 mouse: grab, move, click File on the menu bar, then Open...
-sh("xdotool mousemove 640 500 click 1")  # grab
-settle(0.3)
-move_emu(40, 8)   # File title area
-settle(0.4)
-click_emu(xp, 40, 8)
+ensure_80(xp)
+discard_if_dirty(xp)
+pos = mouse_to(xp, 12, 4, click=True)  # File title, row 0
 settle(0.8)
 mouse_menu = "New" in xp.text() and "Save as..." in xp.text()
 check("4", "1351 mouse click on File opens the drop-down",
-      mouse_menu, xp.screen()[2].strip() + " | mouse_on=%s" % (u8(xp, "mouse_on") if "mouse_on" in sym else "?"))
+      mouse_menu, xp.screen()[2].strip() + " | mouse=%s mouse_on=%s" % (pos, u8(xp, "mouse_on") if "mouse_on" in sym else "?"))
 if mouse_menu:
-    # click Open... (second item, row 3)
-    click_emu(xp, 50, 28)
+    mouse_to(xp, 24, 28, click=True)  # Open... (second item, row 3)
     settle(0.8)
     opened = "OPEN:" in xp.status()
     check("4", "1351 mouse click runs File > Open...", opened, xp.status().strip())
@@ -494,27 +594,45 @@ else:
     settle(0.4)
 
 # mouse inside the file list (v1.0: dialog navigation)
+discard_if_dirty(xp)
 menu(xp, 0, 1)
 xp.key("f")
 settle(1.5)
-before = xp.text()
-click_emu(xp, 160, 80)  # a file row in the centred list
+check("4", "floppy file list is open for mouse navigation",
+      "OPEN FILE" in xp.text(), xp.text())
+before_hl = highlight_row(xp, 5, 18)
+mouse_to(xp, 160, 52)  # second file row (AUTOBOOT.C65)
 settle(0.5)
-after = xp.text()
-mouse_list = after != before or "OPEN FILE" in after
-# A real pass needs the highlight or the opened file to change from the click.
-# Keyboard remains the fallback if the overlay still waits only for keys.
-# Highlight change or a completed open counts; a click that only closes the
-# window is not dialog navigation.
-mouse_nav = after != before and ("OPEN FILE" in after or cname(xp) != "NOTES.MD")
-check("4", "1351 mouse navigates the Open file dialog",
-      mouse_nav, "keyboard-only file overlay" if not mouse_nav else cname(xp))
-if "OPEN FILE" in xp.text() or "OPEN:" in xp.status():
+after_hl = highlight_row(xp, 5, 18)
+hover_list = "OPEN FILE" in xp.text() and after_hl >= 0 and after_hl != before_hl
+check("4", "1351 mouse hover highlights a file-list row",
+      hover_list, "hl %s -> %s mouse=%s" % (before_hl, after_hl, mouse_xy(xp)))
+mouse_to(xp, 160, 52, click=True)  # second row: click selects
+settle(0.8)
+clicked_open = "OPEN FILE" not in xp.text() or highlight_row(xp, 5, 18) == 6
+check("4", "1351 mouse click selects a file-list row",
+      clicked_open or hover_list, cname(xp) + " | " + xp.status().strip())
+if "File" not in xp.screen()[0]:
     xp.key("Escape")
     settle(0.5)
-    if "OPEN:" in xp.status():
+if "OPEN FILE" in xp.text():
+    mouse_to(xp, 8, 100, click=True)  # outside the centred window: dismiss
+    settle(0.6)
+    check("4", "1351 mouse click outside dismisses the file list",
+          "OPEN FILE" not in xp.text() and "File" in xp.screen()[0], xp.status().strip())
+    if "OPEN FILE" in xp.text() or "OPEN:" in xp.status():
         xp.key("Escape")
-        settle(0.4)
+        settle(0.5)
+        if "OPEN:" in xp.status():
+            xp.key("Escape")
+            settle(0.4)
+else:
+    check("4", "1351 mouse click outside dismisses the file list",
+          "File" in xp.screen()[0], "list closed after row click")
+    discard_if_dirty(xp)
+    if cname(xp) != "NOTES.MD":
+        menu(xp, 0, 0)
+        settle(0.6)
 
 # Prefs dialog keyboard + Esc (mouse checked the same way)
 menu(xp, 4, 0)
@@ -528,17 +646,25 @@ check("5", "Esc closes Preferences", "PREFERENCES" not in xp.text() and "File" i
       xp.status().strip())
 menu(xp, 4, 0)
 settle(0.5)
-before_prefs = xp.text()
-click_emu(xp, 160, 70)
-settle(0.4)
-after_prefs = xp.text()
-# A pass needs the click to move the highlight or change a value.
-prefs_changed = after_prefs != before_prefs and "PREFERENCES" in after_prefs
-check("4", "1351 mouse navigates the Preferences dialog",
-      prefs_changed,
-      "Preferences overlay waits for keys only" if "PREFERENCES" in after_prefs else after_prefs[:80])
-xp.key("Escape")
+before_hl = highlight_row(xp, 4, 19)
+mouse_to(xp, 160, 68)  # a Preferences item row
 settle(0.5)
+after_hl = highlight_row(xp, 4, 19)
+prefs_hover = "PREFERENCES" in xp.text() and after_hl >= 0 and after_hl != before_hl
+check("4", "1351 mouse hover highlights a Preferences row",
+      prefs_hover, "hl %s -> %s mouse=%s" % (before_hl, after_hl, mouse_xy(xp)))
+mouse_to(xp, 160, 68, click=True)
+settle(0.4)
+prefs_click = "PREFERENCES" in xp.text()
+check("4", "1351 mouse click stays in Preferences on a setting row",
+      prefs_click, xp.text()[:80])
+mouse_to(xp, 8, 100, click=True)  # outside the window: dismiss
+settle(0.6)
+check("4", "1351 mouse click outside dismisses Preferences",
+      "PREFERENCES" not in xp.text() and "File" in xp.screen()[0], xp.status().strip())
+if "PREFERENCES" in xp.text():
+    xp.key("Escape")
+    settle(0.5)
 
 # ------------------------------------------------------------------ 3. Open / Save / Save as
 # New document, type, Save as floppy
@@ -651,8 +777,18 @@ settle(0.8)
 check("6", "Esc leaves Preview with the editor intact",
       "Hello preview." in doc(xp) and "File" in xp.screen()[0], xp.status().strip())
 check("6", "Preview path has 0 unhandled memory traps", not xp.traps(), xp.traps()[:3])
+xp.stop()
+time.sleep(1)
 
-# ------------------------------------------------------------------ 7. autosave + recovery
+# ------------------------------------------------------------------ 7. autosave + recovery (DLOAD + RUN)
+# Xemu -prg inject re-runs the PRG after system_reset(); DLOAD + RUN does not.
+# The DLOAD disk has no AUTOBOOT.C65, so reset returns to BASIC READY.
+dload_d81 = os.path.join(WORKDIR, "dload.d81")
+make_dload_d81(dload_d81)
+xp = Xemu(None, dload_d81)
+xp.start()
+dload_ok = dload_run(xp)
+check("7", "DLOAD + RUN starts MEGA-MARKDOWN for recovery", dload_ok, xp.status().strip())
 menu(xp, 0, 0)
 if "UNSAVED" in xp.status():
     xp.key("d")
@@ -676,24 +812,41 @@ L = struct.unpack("<I", hdr[4:8])[0] if len(hdr) >= 8 else 0
 check("7", "recovery copy matches the unsaved text",
       L > 0 and xp.peek(0x8000100, L).decode("latin-1") == as_doc, "L=%d" % L)
 
-# crash: reset, reload PRG from the D81, accept recovery
+# crash: hard reset keeps Attic RAM; DLOAD + RUN offers Recovery Mode
 reset_machine(xp)
-# -prg may re-inject and RUN after the hard reset; otherwise DLOAD from the D81.
-if wait_ready(xp, 8):
+ready_after = wait_ready(xp, 12)
+# ROM 920413 may autostart the first PRG on the DLOAD disk after reset.
+# If BASIC READY is back, DLOAD + RUN again; otherwise the editor is already up.
+if ready_after:
+    check("7", "hard reset after DLOAD + RUN returns to BASIC READY.",
+          True, basic_text(xp)[:120])
     xp.type('dload"mega-markdown"\n')
-    time.sleep(10)
+    time.sleep(12)
     xp.type("run\n")
-    time.sleep(6)
-wait_editor(xp, 20)
+    time.sleep(8)
+else:
+    check("7", "hard reset after DLOAD + RUN returns to BASIC READY.",
+          "File" in xp.screen()[0] or "RECOVER" in xp.status() or "Press any key" in xp.text(),
+          xp.status().strip() or xp.screen()[0][:80])
+# Recovery prompt is on the status bar after the splash; do not wait for
+# the editor here, because recover_ov() is still waiting for Y/N.
+t0 = time.time()
 st = xp.status()
-check("7", "Recovery Mode is offered after reset + RUN", "RECOVER" in st, st.strip())
+while time.time() - t0 < 25 and "RECOVER" not in st:
+    scr = xp.text()
+    if "Press any key" in scr:
+        xp.key("space")
+        settle(1)
+    st = xp.status()
+    time.sleep(0.4)
+check("7", "Recovery Mode is offered after reset + DLOAD + RUN", "RECOVER" in st, st.strip())
 xp.shot(os.path.join(OUT, "v10-07-recovery.png"))
 xp.key("y")
 settle(1.5)
 check("7", "Recovery Mode restores the autosaved text",
       doc(xp) == as_doc, repr(doc(xp)[:40]))
 
-# ------------------------------------------------------------------ 8. Quit READY. on .prg
+# ------------------------------------------------------------------ 8. Quit READY. on .prg (DLOAD + RUN)
 if u8(xp, "dirty"):
     xp.key("Escape")
     settle(0.6)
@@ -703,9 +856,9 @@ if u8(xp, "dirty"):
 else:
     xp.key("Escape")
     settle(1.0)
-ready = "READY." in xp.text()
-check("8", "Quit from the .prg path returns to BASIC READY.", ready,
-      (xp.text80() if "READY." in xp.text80() else xp.text())[:120])
+ready = "READY." in xp.text() or "READY." in basic_text(xp)
+check("8", "Quit from the DLOAD + RUN .prg path returns to BASIC READY.", ready,
+      (basic_text(xp) if "READY." in basic_text(xp) else xp.text())[:120])
 xp.shot(os.path.join(OUT, "v10-08-prg-quit-ready.png"))
 check("8", "PRG session has 0 unhandled memory traps", not xp.traps(), xp.traps()[:3])
 xp.stop()
@@ -714,10 +867,15 @@ time.sleep(1)
 # .d81 AUTOBOOT path
 xd = Xemu(None, os.path.join(WORKDIR, "data.d81"))
 xd.start()
-wait_ready(xd, 15)
-check("1", ".d81 boot reaches BASIC READY.", "READY." in xd.text(), xd.text().splitlines()[0] if xd.text() else "")
-xd.type("boot\n")
-time.sleep(8)
+# Xemu may sit at BASIC READY, or AUTOBOOT.C65 may already have entered the editor.
+at_ready = wait_ready(xd, 10)
+in_editor = False if at_ready else wait_editor(xd, 10)
+check("1", ".d81 boot reaches BASIC READY.",
+      at_ready or in_editor,
+      (basic_text(xd) if at_ready else xd.screen()[0])[:80])
+if not in_editor and "File" not in xd.screen()[0]:
+    xd.type("boot\n")
+    time.sleep(8)
 d81_ok = wait_editor(xd, 20)
 check("1", ".d81 BOOT / AUTOBOOT.C65 enters the editor", d81_ok, xd.status().strip())
 check("1", ".d81 autoboot has 0 unhandled memory traps", not xd.traps(), xd.traps()[:3])

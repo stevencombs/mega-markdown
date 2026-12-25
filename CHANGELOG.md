@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 
 - File menu cleanup
 - Repeatable Xemu stability testing
+- 1351 mouse navigation in the file list and Preferences windows
 
 ## [0.7-beta] - 2026-12-24
 
