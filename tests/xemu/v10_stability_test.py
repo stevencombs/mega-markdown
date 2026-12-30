@@ -913,12 +913,27 @@ if not wait_editor(xr, 20):
     time.sleep(8)
 d81_main = wait_editor(xr, 20)
 check("8", "D81 editor is up for ESC / RUN/STOP main-screen checks", d81_main, xr.status().strip())
+# A leftover Attic recovery copy would make ESC ask about unsaved text
+# instead of quitting. Start these taps from a clean document.
+if "RECOVER" in xr.status():
+    xr.key("n")
+    settle(0.8)
+if "dirty" in sym and u8(xr, "dirty"):
+    menu(xr, 0, 0)  # File > New
+    settle(0.5)
+    if "UNSAVED" in xr.status():
+        xr.key("d")
+        settle(0.8)
+    wait_editor(xr, 12)
 
 def monitor_up(x):
     blob = x.text() + "\n" + basic_text(x)
     return "MONITOR COMMANDS" in blob or "\nMONITOR" in blob or blob.strip().startswith("MONITOR")
 
 def ensure_main(x):
+    if "RECOVER" in x.status():
+        x.key("n")
+        settle(0.8)
     if wait_editor(x, 12):
         return True
     scr = x.text()
