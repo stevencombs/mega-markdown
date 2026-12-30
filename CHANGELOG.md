@@ -12,6 +12,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 
 - Beta-tester GitHub issue forms for bug reports and post-`v1.0` feature requests, plus a template chooser that points general questions and roadmap voting to [Discussions](https://github.com/stevencombs/mega-markdown/discussions).
 
+### Fixed
+
+- RUN/STOP at the main screen no longer resets while the key is still held. MEGA65 treats RUN/STOP+reset as a request to enter the machine language monitor, which looked like a blue-screen hang. Quit now waits until RUN/STOP and ESC are released, then resets as before.
+
 ### Planned for v1.0
 
 - File menu cleanup

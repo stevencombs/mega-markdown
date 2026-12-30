@@ -902,6 +902,82 @@ check("8", ".d81 Quit resets; AUTOBOOT.C65 reloads the editor (READY. is the .pr
 xd.shot(os.path.join(OUT, "v10-10-d81-quit.png"))
 check("8", "D81 session has 0 unhandled memory traps", not xd.traps(), xd.traps()[:3])
 xd.stop()
+time.sleep(1)
+
+# ------------------------------------------------------------------ 8b. ESC / RUN/STOP at the main screen
+# RUN/STOP still down during reset boots the MEGA65 ML monitor (blue screen).
+xr = Xemu(None, os.path.join(WORKDIR, "data.d81"))
+xr.start()
+if not wait_editor(xr, 20):
+    xr.type("boot\n")
+    time.sleep(8)
+d81_main = wait_editor(xr, 20)
+check("8", "D81 editor is up for ESC / RUN/STOP main-screen checks", d81_main, xr.status().strip())
+
+def monitor_up(x):
+    blob = x.text() + "\n" + basic_text(x)
+    return "MONITOR COMMANDS" in blob or "\nMONITOR" in blob or blob.strip().startswith("MONITOR")
+
+def ensure_main(x):
+    if wait_editor(x, 12):
+        return True
+    scr = x.text()
+    if "READY." in scr or "READY." in basic_text(x):
+        x.type("boot\n")
+        time.sleep(6)
+    return wait_editor(x, 15)
+
+for i in range(3):
+    ensure_main(xr)
+    xr.key("Escape")
+    settle(1.2)
+    check("8", "ESC tap %d at main screen does not enter the monitor" % (i + 1),
+          not monitor_up(xr), (xr.screen()[0] if xr.screen() else "")[:60])
+    time.sleep(4)
+    check("8", "ESC tap %d leaves a usable editor or READY." % (i + 1),
+          ensure_main(xr) or "READY." in xr.text() or "READY." in basic_text(xr),
+          xr.status().strip() or xr.screen()[0][:60])
+
+for i in range(3):
+    ensure_main(xr)
+    xr.key("End")  # Xemu maps End to RUN/STOP
+    settle(1.5)
+    mon = monitor_up(xr)
+    check("8", "RUN/STOP tap %d at main screen does not enter the monitor" % (i + 1),
+          not mon, (basic_text(xr) if mon else xr.screen()[0])[:80])
+    time.sleep(4)
+    back = ensure_main(xr) or "READY." in xr.text() or "READY." in basic_text(xr)
+    check("8", "RUN/STOP tap %d leaves a usable editor or READY." % (i + 1),
+          back and not monitor_up(xr),
+          xr.status().strip() or xr.screen()[0][:60])
+
+ensure_main(xr)
+xr.type("ok")
+settle(0.5)
+check("8", "editing still works after ESC and RUN/STOP taps",
+      "ok" in doc(xr), repr(doc(xr)[:20]))
+# Dialog cancel still works after the main-screen keys
+xr.key("ctrl+p")
+settle(0.5)
+xr.key("Escape")
+settle(0.5)
+check("5", "Esc still closes the File menu after main-screen ESC/RUN/STOP",
+      "New" not in xr.screen()[2] and "File" in xr.screen()[0], xr.screen()[2].strip())
+menu(xr, 0, 1)
+xr.key("Escape")
+settle(0.6)
+check("5", "Esc still cancels Open... after main-screen ESC/RUN/STOP",
+      "File" in xr.screen()[0], xr.status().strip())
+xr.key("ctrl+p")
+settle(0.5)
+xr.key("End")
+settle(0.5)
+check("5", "RUN/STOP closes the File menu without quitting to the monitor",
+      "New" not in xr.screen()[2] and "File" in xr.screen()[0] and not monitor_up(xr),
+      xr.screen()[0][:60])
+check("8", "ESC/RUN/STOP session has 0 unhandled memory traps", not xr.traps(), xr.traps()[:3])
+xr.shot(os.path.join(OUT, "v10-11-esc-runstop.png"))
+xr.stop()
 
 # ------------------------------------------------------------------ summary + matrix
 print("\n==== v1.0 stability matrix ====")

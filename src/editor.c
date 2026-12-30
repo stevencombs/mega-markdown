@@ -803,6 +803,33 @@ void after_load(void)
     wc_invalidate();
 }
 
+/* MEGA65 boots into the ML monitor if RUN/STOP is still down at reset
+ * (User's Guide: hold RUN/STOP and press reset). $D614 selects a C65
+ * matrix column; $D613 bit 7 is clear while that column's row-7 key is
+ * down. Column 7 = RUN/STOP, column 8 = ESC. */
+static uint8_t quit_key_down(void)
+{
+    POKE(0xD614, 7);
+    if ((PEEK(0xD613) & 0x80) == 0) return 1;
+    POKE(0xD614, 8);
+    return (PEEK(0xD613) & 0x80) == 0;
+}
+
+static void wait_quit_keys_up(void)
+{
+    uint8_t n;
+    for (n = 0; n < 180 && quit_key_down(); n++) {
+        while (PEEK(0xD012) != 0x20) {}
+        while (PEEK(0xD012) == 0x20) {}
+    }
+    /* A couple of frames after release so the boot scanner sees the key up. */
+    for (n = 0; n < 3; n++) {
+        while (PEEK(0xD012) != 0x20) {}
+        while (PEEK(0xD012) == 0x20) {}
+    }
+    flush_keys();
+}
+
 /* ESC, RUN/STOP or CTRL+Q: clear a selection first; quit at once if saved,
  * else ask once more. */
 static void try_quit(void)
@@ -813,6 +840,7 @@ static void try_quit(void)
     }
     if (!ask_unsaved()) return;
     recover_mark_clean();
+    wait_quit_keys_up();
     system_reset();
 }
 
