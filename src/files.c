@@ -151,7 +151,12 @@ uint8_t files_ov(uint8_t save_as)
         else if (k == 0x1B || k == 0x03) return fw_close(0);
         else if (k == 'm' || k == 'M') { md_only ^= 1; sel = 0; first = 0; }
         else if ((k == 'n' || k == 'N') && save_as && dev == 8) {
-            if (!name_entry(newname)) continue;
+            if (!name_entry(newname)) {
+                /* name_entry leaves NAME on the status bar; put SAVE AS back
+                 * so ESC / RUN/STOP look like a cancel, same as the file list. */
+                status_line(" SAVE AS");
+                continue;
+            }
             strcpy(cur_name, newname);
             cur_dev = 8;
             return fw_close(1);

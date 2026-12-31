@@ -990,6 +990,56 @@ settle(0.5)
 check("5", "RUN/STOP closes the File menu without quitting to the monitor",
       "New" not in xr.screen()[2] and "File" in xr.screen()[0] and not monitor_up(xr),
       xr.screen()[0][:60])
+
+def open_saveas_name(x):
+    menu(x, 0, 3)  # Save as...
+    settle(0.5)
+    x.key("f")
+    settle(1.5)
+    x.key("n")
+    settle(0.5)
+    return "NAME:" in x.status()
+
+before_doc = doc(xr)
+opened = open_saveas_name(xr)
+check("5", "Save As floppy N opens the name prompt", opened, xr.status().strip())
+xr.key("Escape")
+settle(0.6)
+check("5", "ESC cancels the Save As name prompt back to the file list",
+      opened and "NAME:" not in xr.status() and "SAVE AS" in xr.status() and "SAVE AS" in xr.text()
+      and doc(xr) == before_doc,
+      xr.status().strip())
+xr.key("Escape")
+settle(0.5)
+check("5", "ESC then leaves the Save As file list",
+      "File" in xr.screen()[0] and "SAVE AS" not in xr.text(), xr.status().strip())
+
+opened = open_saveas_name(xr)
+check("5", "Save As floppy N opens the name prompt for RUN/STOP", opened, xr.status().strip())
+xr.key("End")
+settle(0.6)
+check("5", "RUN/STOP cancels the Save As name prompt back to the file list",
+      opened and "NAME:" not in xr.status() and "SAVE AS" in xr.status() and "SAVE AS" in xr.text()
+      and doc(xr) == before_doc and not monitor_up(xr),
+      xr.status().strip())
+xr.key("Escape")
+settle(0.5)
+
+# Shared text prompt: Find already cancels; confirm it still does.
+xr.key("ctrl+f")
+settle(0.4)
+find_open = "FIND:" in xr.status()
+xr.key("Escape")
+settle(0.4)
+check("5", "ESC cancels the Find prompt",
+      find_open and "FIND:" not in xr.status() and "File" in xr.screen()[0], xr.status().strip())
+xr.key("ctrl+f")
+settle(0.4)
+xr.key("End")
+settle(0.4)
+check("5", "RUN/STOP cancels the Find prompt",
+      "FIND:" not in xr.status() and "File" in xr.screen()[0] and not monitor_up(xr),
+      xr.status().strip())
 check("8", "ESC/RUN/STOP session has 0 unhandled memory traps", not xr.traps(), xr.traps()[:3])
 xr.shot(os.path.join(OUT, "v10-11-esc-runstop.png"))
 xr.stop()

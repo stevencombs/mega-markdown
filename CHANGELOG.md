@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 ### Fixed
 
 - RUN/STOP at the main screen no longer resets while the key is still held. MEGA65 treats RUN/STOP+reset as a request to enter the machine language monitor, which looked like a blue-screen hang. Quit now waits until RUN/STOP and ESC are released, then resets as before.
+- Save As > Floppy > N name prompt now restores the SAVE AS status line when ESC or RUN/STOP cancels it, and returns to the file list. Find, Replace, and Go to line already cancel on those keys.
 
 ### Planned for v1.0
 
