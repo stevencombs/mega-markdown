@@ -51,7 +51,7 @@ static uint8_t name_entry(char *buf)
         status_line(line);
         k = wait_key();
         if (k == 0x0D) return n > 0;
-        if (k == 0x1B || k == 0x03) return 0;
+        if (k == 0x1B) return 0;
         if (k == 0x14 && n) buf[--n] = 0;
         else if (k > 32 && k < 127 && k != '"' && k != ',' && k != ':' && n < 16) {
             buf[n++] = (char)k;
@@ -87,10 +87,13 @@ uint8_t files_ov(uint8_t save_as)
     uint8_t k, dev, n, all, sel = 0, first = 0, y, i;
     uint8_t vis[128];       /* list index of each shown entry */
     char rec[32], newname[17], head[40], *p;
-    k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
-    if (k == 'f') dev = 8;
-    else if (k == 's') dev = 1;
-    else return 0;
+    for (;;) {
+        k = ask(save_as ? " SAVE AS: [F]LOPPY  [S]D CARD  ESC" : " OPEN: [F]LOPPY  [S]D CARD  ESC");
+        if (k == 'f') { dev = 8; break; }
+        if (k == 's') { dev = 1; break; }
+        if (k == 0x1B) return 0;
+        /* RUN/STOP and other keys do nothing here. */
+    }
     status_line(" READING DIRECTORY...");
     all = dev == 8 ? floppy_dir() : sd_list();
     if (all == 0xFF) {
@@ -148,10 +151,15 @@ uint8_t files_ov(uint8_t save_as)
         }
         if (k == 0x91 && sel) sel--;
         else if (k == 0x11 && sel + 1 < n) sel++;
-        else if (k == 0x1B || k == 0x03) return fw_close(0);
+        else if (k == 0x1B) return fw_close(0);
         else if (k == 'm' || k == 'M') { md_only ^= 1; sel = 0; first = 0; }
         else if ((k == 'n' || k == 'N') && save_as && dev == 8) {
-            if (!name_entry(newname)) continue;
+            if (!name_entry(newname)) {
+                /* name_entry leaves NAME on the status bar; put SAVE AS back
+                 * so ESC looks like a cancel, same as the file list. */
+                status_line(" SAVE AS");
+                continue;
+            }
             strcpy(cur_name, newname);
             cur_dev = 8;
             return fw_close(1);

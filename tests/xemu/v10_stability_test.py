@@ -308,7 +308,7 @@ def ensure_80(x):
 
 def discard_if_dirty(x):
     if "dirty" in sym and u8(x, "dirty"):
-        x.key("Escape")
+        menu(x, 0, 0)  # File > New; does not quit
         settle(0.6)
         if "UNSAVED" in x.status():
             x.key("d")
@@ -848,13 +848,13 @@ check("7", "Recovery Mode restores the autosaved text",
 
 # ------------------------------------------------------------------ 8. Quit READY. on .prg (DLOAD + RUN)
 if u8(xp, "dirty"):
-    xp.key("Escape")
+    xp.key("ctrl+q")
     settle(0.6)
     if "UNSAVED" in xp.status():
         xp.key("d")
         settle(1.0)
 else:
-    xp.key("Escape")
+    xp.key("ctrl+q")
     settle(1.0)
 ready = "READY." in xp.text() or "READY." in basic_text(xp)
 check("8", "Quit from the DLOAD + RUN .prg path returns to BASIC READY.", ready,
@@ -887,7 +887,7 @@ check("2", "File menu after D81 autoboot is the same 5 items", labels == FILE_IT
 xd.key("Escape")
 settle(0.5)
 # Quit on autoboot D81: system_reset reloads AUTOBOOT.C65
-xd.key("Escape")
+xd.key("ctrl+q")
 settle(1.0)
 if "UNSAVED" in xd.status():
     xd.key("d")
@@ -902,6 +902,155 @@ check("8", ".d81 Quit resets; AUTOBOOT.C65 reloads the editor (READY. is the .pr
 xd.shot(os.path.join(OUT, "v10-10-d81-quit.png"))
 check("8", "D81 session has 0 unhandled memory traps", not xd.traps(), xd.traps()[:3])
 xd.stop()
+time.sleep(1)
+
+# ------------------------------------------------------------------ 8b. ESC / RUN/STOP at the main screen
+# ESC and RUN/STOP must leave the editor running. Quit is CTRL+Q or File > Quit.
+xr = Xemu(None, os.path.join(WORKDIR, "data.d81"))
+xr.start()
+if not wait_editor(xr, 20):
+    xr.type("boot\n")
+    time.sleep(8)
+d81_main = wait_editor(xr, 20)
+check("8", "D81 editor is up for ESC / RUN/STOP main-screen checks", d81_main, xr.status().strip())
+if "RECOVER" in xr.status():
+    xr.key("n")
+    settle(0.8)
+if "dirty" in sym and u8(xr, "dirty"):
+    menu(xr, 0, 0)  # File > New
+    settle(0.5)
+    if "UNSAVED" in xr.status():
+        xr.key("d")
+        settle(0.8)
+    wait_editor(xr, 12)
+
+def monitor_up(x):
+    blob = x.text() + "\n" + basic_text(x)
+    return "MONITOR COMMANDS" in blob or "\nMONITOR" in blob or blob.strip().startswith("MONITOR")
+
+def still_editing(x, before):
+    return (wait_editor(x, 8) and doc(x) == before and not monitor_up(x)
+            and "READY." not in x.text() and "READY." not in basic_text(x))
+
+xr.type("keep")
+settle(0.4)
+kept = doc(xr)
+check("8", "main-screen key checks start with a known document", "keep" in kept, repr(kept[:20]))
+
+for i in range(3):
+    xr.key("Escape")
+    settle(1.0)
+    check("8", "ESC tap %d at main screen leaves the editor and the document" % (i + 1),
+          still_editing(xr, kept), xr.status().strip() or (xr.screen()[0] if xr.screen() else "")[:60])
+
+for i in range(3):
+    xr.key("End")  # Xemu maps End to RUN/STOP
+    settle(1.0)
+    check("8", "RUN/STOP tap %d at main screen leaves the editor and the document" % (i + 1),
+          still_editing(xr, kept), xr.status().strip() or (xr.screen()[0] if xr.screen() else "")[:60])
+
+# ESC still clears a selection
+xr.key("ctrl+k")
+settle(0.3)
+xr.key("Right")
+settle(0.3)
+marked = "mark" in sym and xr.peek(sym["mark"], 4) != b"\xff\xff\xff\xff"
+xr.key("Escape")
+settle(0.4)
+cleared = "mark" in sym and xr.peek(sym["mark"], 4) == b"\xff\xff\xff\xff"
+check("5", "ESC clears a selection and stays in the editor",
+      marked and cleared and still_editing(xr, kept), xr.status().strip())
+
+xr.key("ctrl+p")
+settle(0.5)
+xr.key("Escape")
+settle(0.5)
+check("5", "ESC closes the File menu",
+      "New" not in xr.screen()[2] and "File" in xr.screen()[0], xr.screen()[2].strip())
+menu(xr, 0, 1)
+xr.key("Escape")
+settle(0.6)
+check("5", "ESC cancels Open...",
+      "File" in xr.screen()[0] and "OPEN:" not in xr.status(), xr.status().strip())
+xr.key("ctrl+p")
+settle(0.5)
+xr.key("End")
+settle(0.5)
+check("5", "RUN/STOP leaves the File menu open",
+      "New" in xr.screen()[2] and not monitor_up(xr), xr.screen()[2].strip())
+xr.key("Escape")
+settle(0.4)
+
+def open_saveas_name(x):
+    menu(x, 0, 3)  # Save as...
+    settle(0.5)
+    x.key("f")
+    settle(1.5)
+    x.key("n")
+    settle(0.5)
+    return "NAME:" in x.status()
+
+before_doc = doc(xr)
+opened = open_saveas_name(xr)
+check("5", "Save As floppy N opens the name prompt", opened, xr.status().strip())
+xr.key("End")
+settle(0.5)
+check("5", "RUN/STOP leaves the Save As name prompt open",
+      opened and "NAME:" in xr.status() and doc(xr) == before_doc and not monitor_up(xr),
+      xr.status().strip())
+xr.key("Escape")
+settle(0.6)
+check("5", "ESC cancels the Save As name prompt back to the file list",
+      opened and "NAME:" not in xr.status() and "SAVE AS" in xr.status() and "SAVE AS" in xr.text()
+      and doc(xr) == before_doc,
+      xr.status().strip())
+xr.key("Escape")
+settle(0.5)
+check("5", "ESC then leaves the Save As file list",
+      "File" in xr.screen()[0] and "SAVE AS" not in xr.text(), xr.status().strip())
+
+xr.key("ctrl+f")
+settle(0.4)
+find_open = "FIND:" in xr.status()
+xr.key("End")
+settle(0.4)
+check("5", "RUN/STOP leaves the Find prompt open",
+      find_open and "FIND:" in xr.status() and not monitor_up(xr), xr.status().strip())
+xr.key("Escape")
+settle(0.4)
+check("5", "ESC cancels the Find prompt",
+      find_open and "FIND:" not in xr.status() and "File" in xr.screen()[0], xr.status().strip())
+
+# Unsaved CTRL+Q and menu Quit both ask, and Cancel keeps the text.
+xr.key("ctrl+q")
+settle(0.6)
+check("8", "CTRL+Q on unsaved text asks Save / Discard / Cancel",
+      "UNSAVED" in xr.status(), xr.status().strip())
+xr.key("c")
+settle(0.5)
+check("8", "Cancel on CTRL+Q keeps the unsaved text",
+      still_editing(xr, kept), xr.status().strip())
+menu(xr, 0, 4)  # File > Quit
+settle(0.6)
+check("8", "File > Quit on unsaved text asks Save / Discard / Cancel",
+      "UNSAVED" in xr.status(), xr.status().strip())
+xr.key("c")
+settle(0.5)
+check("8", "Cancel on File > Quit keeps the unsaved text",
+      still_editing(xr, kept), xr.status().strip())
+menu(xr, 0, 4)
+settle(0.6)
+if "UNSAVED" in xr.status():
+    xr.key("d")
+    settle(1.0)
+time.sleep(8)
+scr = xr.text()
+back = "CTRL+P" in scr or "File" in (xr.screen()[0] if xr.screen() else "") or "READY." in scr
+check("8", "File > Quit with Discard leaves the editor",
+      back and not monitor_up(xr), scr[:80])
+check("8", "ESC/RUN/STOP session has 0 unhandled memory traps", not xr.traps(), xr.traps()[:3])
+xr.shot(os.path.join(OUT, "v10-11-esc-runstop.png"))
+xr.stop()
 
 # ------------------------------------------------------------------ summary + matrix
 print("\n==== v1.0 stability matrix ====")

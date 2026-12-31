@@ -26,8 +26,8 @@ static const char help_text[] =
     "CTRL+L / MEGA+L / F4  load floppy" "\n"
     "CTRL+B / F5  save SD (NOTES.MD 64KB)" "\n"
     "CTRL+R / MEGA+R / F6  load SD" "\n"
-    "ESC / CTRL+Q / MEGA+Q  quit" "\n"
-    "  (unsaved: Save / Discard / Cancel)" "\n"
+    "CTRL+Q / File > Quit  quit" "\n"
+    "ESC backs out; unsaved asks first" "\n"
     "Format: MEGA+key shortcuts (page 3)" "\n"
     "File menu: New, Open, Save, Save as" "\n"
     "Prefs menu: themes, autosave, sounds" "\n"
@@ -113,7 +113,7 @@ static const char *show_page(const char *t)
             if (x++ < w - 1 - m) *d++ = (uint8_t)*t;
         if (*t == '\n') t++;
     }
-    wait_key();
+    while (wait_key() == 0x03) {}
     return *t ? t + 1 : t;
 }
 
@@ -175,7 +175,9 @@ void splash_ov(uint8_t wait)
     sound(2);
     /* any key, or about 4 seconds (RTC seconds ticks) */
     s0 = rtc_bcd(0);
-    while ((wait || ticks < 4) && !(k = get_key())) {
+    while (wait || ticks < 4) {
+        k = get_key();
+        if (k && k != 0x03) break; /* RUN/STOP does nothing */
         y = rtc_bcd(0);
         if (y != s0) { s0 = y; ticks++; }
     }
@@ -200,7 +202,7 @@ uint8_t unsaved_ov(void)
         k = ask(cols == 80 ? " UNSAVED CHANGES: [S]AVE  [D]ISCARD  [C]ANCEL"
                            : " UNSAVED: [S]AVE [D]ISCARD [C]ANCEL");
         if (k == 'd') return 1;
-        if (k == 'c' || k == 0x1B || k == 0x03) return 0;
+        if (k == 'c' || k == 0x1B) return 0;
         if (k == 's') {
             if (cur_dev == 1) sd_save(); else floppy_save();
             return !dirty;
@@ -211,12 +213,17 @@ uint8_t unsaved_ov(void)
 uint8_t recover_ov(void)
 {
     uint32_t L;
+    uint8_t k;
     char line[48], *p;
     lcopy(RECOVER_HDR + 4, (uint32_t)&L, 4);
     p = put_str(line, " RECOVER ");
     p = put_u32(p, L);
     put_str(p, " BYTES FROM LAST TIME? Y/N")[0] = 0;
-    return ask(line) == 'y';
+    for (;;) {
+        k = ask(line);
+        if (k == 'y') return 1;
+        if (k == 'n' || k == 0x1B) return 0;
+    }
 }
 
 /* ---- Preferences ---------------------------------------------------------- */
@@ -323,11 +330,11 @@ void prefs_ov(uint8_t over_preview)
         sound(0);
         if (k == 0x91) sel = sel ? sel - 1 : NP - 1;
         else if (k == 0x11) sel = sel + 1 < NP ? sel + 1 : 0;
-        else if (k == 0x1B || k == 0x03) return;
+        else if (k == 0x1B) return;
         else if (k == 0x0D && sel == 14) {
             prefs_save();
             prefs_hint(msg[0] ? msg : "SAVED (MM.CFG)  ANY KEY");
-            wait_key();
+            while (wait_key() == 0x03) {}
             msg[0] = 0;
         } else if ((k == 0x0D || k == 0x1D || k == 0x9D || k == ' ') && sel < 14) {
             v = pval(sel);

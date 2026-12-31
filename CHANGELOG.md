@@ -12,6 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Pub
 
 - Beta-tester GitHub issue forms for bug reports and post-`v1.0` feature requests, plus a template chooser that points general questions and roadmap voting to [Discussions](https://github.com/stevencombs/mega-markdown/discussions).
 
+### Fixed
+
+- Quit is File > Quit or CTRL+Q only. ESC and RUN/STOP at the main screen no longer quit or reset. ESC still backs out of menus, dialogs and prompts, and clears a selection. RUN/STOP is not documented as a cancel key, so it does nothing.
+- CTRL+Q waits until CTRL and Q are released before the reset, so a held quit key is not left down when BASIC 65 starts.
+- Save As > Floppy > N name prompt now restores the SAVE AS status line when ESC cancels it, and returns to the file list. Find, Replace, and Go to line already cancel on ESC.
+
 ### Planned for v1.0
 
 - File menu cleanup
