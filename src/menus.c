@@ -25,7 +25,7 @@ typedef struct {
 
 static const item_t m_file[] = {
     {"New", CMD_NEW, 0}, {"Open...", CMD_OPEN, 0}, {"Save", CMD_SAVE, 0},
-    {"Save as...", CMD_SAVEAS, 0}, {"Quit", 0x1B, M('Q')}};
+    {"Save as...", CMD_SAVEAS, 0}, {"Quit", CMD_QUIT, 'Q'}};
 static const item_t m_edit[] = {
     {"Undo", 0x1A, M('Z')}, {"Redo", 0x19, M('Y')}, {"Mark selection", 0x0B, M('K')},
     {"Cut", 0x18, M('X')}, {"Copy", 0xC3, M('C')}, {"Paste", 0x16, M('V')},
@@ -139,7 +139,7 @@ uint8_t menu_ov(uint8_t m, uint8_t by_mouse)
             else if (k == 0x1D) { m = (uint8_t)(m + 1 < NMENUS ? m + 1 : 0); sel = 0; redraw_box = 1; }
             else if (k == 0x9D) { m = m ? (uint8_t)(m - 1) : (uint8_t)(NMENUS - 1); sel = 0; redraw_box = 1; }
             else if (k == 0x0D) { res = menus[m][sel].key; break; }
-            else if (k == 0x1B || k == 0x03 || k == 0x10 || k == 0xD0 || k == 0x11) break;
+            else if (k == 0x1B || k == 0x10 || k == 0xD0 || k == 0x11) break;
         }
         if (sel != old && !redraw_box) highlight(m, sel, old);
     }

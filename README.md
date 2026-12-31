@@ -54,6 +54,7 @@ Full setup instructions, downloads, and the hands-on tutorial live at **[retroco
 3. Run `BOOT` (or `DLOAD "MEGA-MARKDOWN"` then `RUN`).
 4. SD card Save overwrites an existing file only (`SD: OVERWRITE EXISTING FILE ONLY`).
 5. Press `CTRL+P` for menus, `CTRL+U` for Preview, and `CTRL+A` (or `F1`) for the built-in Help window.
+6. Quit with File > Quit or `CTRL+Q`. ESC backs out of menus, dialogs and prompts. RUN/STOP does nothing.
 
 ## Screenshots (Xemu)
 

@@ -228,7 +228,7 @@ MEGA#Markdown is one `.prg`, so it fits in a Freezer slot:
 
 ## Chapter 9: Quitting
 
-ESC, CTRL+Q or RUN/STOP quits to BASIC 65. ESC first clears a selection. Unsaved text gets the Save / Discard / Cancel prompt.
+File > Quit or CTRL+Q quits to BASIC 65. Unsaved text gets the Save / Discard / Cancel prompt. ESC backs out of menus, dialogs and prompts, and clears a selection. RUN/STOP does nothing.
 
 ---
 

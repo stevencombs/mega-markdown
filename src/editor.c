@@ -360,7 +360,7 @@ static uint8_t prompt(const char *label, char *buf, uint8_t max)
         status_line(line);
         k = wait_key();
         if (k == 0x0D) return 1;
-        if (k == 0x1B || k == 0x03) return 0;
+        if (k == 0x1B) return 0;
         if (k == 0x14) {
             if (n) buf[--n] = 0;
         } else if (k >= 32 && k <= 126 && n < max - 1) {
@@ -615,8 +615,8 @@ static void do_replace(void)
             redraw();
             do {
                 k = fold(wait_key());
-            } while (k != 'y' && k != 'n' && k != 'a' && k != 0x1B && k != 0x03);
-            if (k == 0x1B || k == 0x03) break;
+            } while (k != 'y' && k != 'n' && k != 'a' && k != 0x1B);
+            if (k == 0x1B) break;
             if (k == 'n') {
                 from = p + fl;
                 continue;
@@ -722,7 +722,7 @@ static void do_outline(void)
             gap_to(hp);
             top = row_start(gs);
             return;
-        } else if (k == 0x1B || k == 0x03) return;
+        } else if (k == 0x1B) return;
     }
 }
 
@@ -803,16 +803,14 @@ void after_load(void)
     wc_invalidate();
 }
 
-/* MEGA65 boots into the ML monitor if RUN/STOP is still down at reset
- * (User's Guide: hold RUN/STOP and press reset). $D614 selects a C65
- * matrix column; $D613 bit 7 is clear while that column's row-7 key is
- * down. Column 7 = RUN/STOP, column 8 = ESC. */
+/* CTRL+Q can still be held when quit starts the reset. Q is C65 matrix
+ * column 7, row 6 ($D614 / $D613 bit 6 clear while down). Also wait while
+ * CTRL is held ($D611 bit 2). */
 static uint8_t quit_key_down(void)
 {
+    if (PEEK(0xD611) & 0x04) return 1;
     POKE(0xD614, 7);
-    if ((PEEK(0xD613) & 0x80) == 0) return 1;
-    POKE(0xD614, 8);
-    return (PEEK(0xD613) & 0x80) == 0;
+    return (PEEK(0xD613) & 0x40) == 0;
 }
 
 static void wait_quit_keys_up(void)
@@ -830,14 +828,10 @@ static void wait_quit_keys_up(void)
     flush_keys();
 }
 
-/* ESC, RUN/STOP or CTRL+Q: clear a selection first; quit at once if saved,
- * else ask once more. */
+/* File > Quit or CTRL+Q. Unsaved text asks Save / Discard / Cancel. */
 static void try_quit(void)
 {
-    if (mark != NO_MARK) {
-        mark = NO_MARK;
-        return;
-    }
+    mark = NO_MARK;
     if (!ask_unsaved()) return;
     recover_mark_clean();
     wait_quit_keys_up();
@@ -903,7 +897,10 @@ static void do_key(uint8_t k)
     case 0x05: case 0x08: case 0xC5: case 0xC8: do_replace(); break;
     case 0x07: case 0xC7: do_goto(); break;
     case 0x0F: case 0xCF: do_outline(); break;
-    case 0x1B: case 0xD1: try_quit(); break;
+    case 0x1B:                       /* ESC: back out of a selection only */
+        if (mark != NO_MARK) mark = NO_MARK;
+        break;
+    case CMD_QUIT: try_quit(); break;
     case 0x10: case 0xD0: dr_arm = 0; k = menu_run(0, 0); if (k) { sound(0); do_key(k); } break;
     case 0x15: case 0xD5: preview(); break;
     case 0xC2: format_cmd(CMD_BOLD); break;
@@ -1096,12 +1093,14 @@ int main(void)
         mod = PEEK(0xD611);
         /* Codes shared by a CTRL letter and another key: the CTRL bit in
          * $D611 tells them apart. CTRL+Q = cursor down ($11), CTRL+C =
-         * RUN/STOP ($03). RUN/STOP alone quits (Xemu ESC may arrive so). */
+         * RUN/STOP ($03). RUN/STOP alone does nothing. */
         if (mod & 0x04) {
-            if (k == 0x11) k = 0x1B;
-            else if (k == 0x03) k = 0xC3; /* copy, same as MEGA+C */
+            if (k == 0x11) {
+                try_quit();
+                continue;
+            } else if (k == 0x03) k = 0xC3; /* copy, same as MEGA+C */
         }
-        if (k == 0x03) k = 0x1B;
+        if (k == 0x03) continue;         /* RUN/STOP: no action */
         if (k != 0x14) bs_chain = 0;
         msg[0] = 0;
 

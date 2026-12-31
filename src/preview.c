@@ -371,7 +371,7 @@ __attribute__((noinline)) uint8_t preview_ov(uint8_t resume)
                 k = caps ? 0xFF : 0xFE;
             }
         } while (!k);
-        if (k == 0x1B || k == 0x03 || k == 0x15 || k == 0xD5) break;
+        if (k == 0x1B || k == 0x15 || k == 0xD5) break;
         if (k == 0x11 && (PEEK(0xD611) & 0x04)) break; /* CTRL+Q */
         if (k == 'p' || k == 'P' || k == 0x10 || k == 0xD0) { /* Preferences window */
             flush_keys();

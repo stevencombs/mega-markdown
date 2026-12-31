@@ -80,6 +80,7 @@ extern uint16_t row_off[25];
 #define CMD_THEME  0xDE
 #define CMD_HR     0xDF   /* v1.03: Format > Horizontal rule */
 #define CMD_TASK   0xDB   /* v1.04: Format > Task item (add / tick / untick) */
+#define CMD_QUIT   0xD3   /* File > Quit; not a typing key */
 
 /* Custom glyphs in the font's control-code slots (tools/mkfont.py). */
 #define G_MEGA   0x01
